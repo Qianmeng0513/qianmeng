@@ -1,0 +1,14 @@
+{
+  "name": "空 · 私人工作台",
+  "short_name": "空",
+  "description": "私人工作台：双笙作品与演出、每日饮食打卡、身体记录、医院随访、城市旅行清单",
+  "start_url": "./start.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f6f3ee",
+  "theme_color": "#8c6a43",
+  "icons": [
+    { "src": "assets/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

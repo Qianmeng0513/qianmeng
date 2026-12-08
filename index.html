@@ -1,0 +1,1830 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>空</title>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#f6f3ee">
+<link rel="apple-touch-icon" href="assets/icon.svg">
+<link rel="stylesheet" href="assets/style.css">
+<style>
+/* 空 · 工作台页面样式（在 assets/style.css 之后覆盖） */
+main{padding:12px 12px calc(140px + env(safe-area-inset-bottom));max-width:720px;margin:0 auto}
+.top{padding:12px 14px 0;max-width:720px;margin:0 auto;display:flex;justify-content:space-between;align-items:center}
+.top h1{margin:0;font-size:18px;letter-spacing:.14em;font-weight:600}
+.sub{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
+
+/* ---------- 底部导航 ---------- */
+nav{position:fixed;left:0;right:0;bottom:0;z-index:10;display:grid;grid-template-columns:repeat(7,1fr);
+  background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:saturate(1.6) blur(14px);
+  -webkit-backdrop-filter:saturate(1.6) blur(14px);
+  border-top:1px solid var(--line);padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
+nav button{border:0;background:none;color:var(--faint);padding:5px 2px;font-size:10.5px;letter-spacing:.02em;
+  display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;transition:color .15s}
+nav button .ico{width:21px;height:21px}
+nav button.on{color:var(--accent-ink)}
+nav button.on .ico{stroke-width:1.95}
+
+section{animation:fade .18s ease}
+@keyframes fade{from{opacity:.55;transform:translateY(2px)}to{opacity:1;transform:none}}
+
+/* ---------- 离线条 ---------- */
+.offline{display:none;margin:0 12px 8px;padding:8px 10px;border-radius:10px;border:1px solid var(--line);font-size:12px;color:var(--muted)}
+body[data-offline="1"] .offline{display:block}
+
+/* ---------- 概览数字块（今日页） ---------- */
+.stat3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;text-align:center;margin-top:6px}
+.stat3 .v{font-family:var(--num);font-variant-numeric:tabular-nums;font-size:26px;font-weight:650;letter-spacing:-.01em;line-height:1.2}
+.stat3 .u{font-size:12px;font-weight:500;color:var(--muted);margin-left:1px}
+.stat3 .k{font-size:12px;color:var(--muted);margin-top:1px}
+
+/* ---------- 柱状图 ---------- */
+.bars{display:flex;align-items:flex-end;gap:6px;height:110px;padding-top:6px;overflow-x:auto}
+.bars .b{flex:0 0 26px;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%;gap:3px}
+.bars .b i{width:16px;border-radius:5px 5px 2px 2px;background:var(--accent);opacity:.85}
+.bars .b span{font-size:10px;color:var(--muted);white-space:nowrap}
+.chart{width:100%;height:auto;display:block}
+
+/* ---------- 歌单行 ---------- */
+.song{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line-soft)}
+.song:last-child{border-bottom:0}
+.song .t{flex:1;min-width:0}
+.song .t b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.song .t span{font-size:12px;color:var(--muted)}
+.song a.go{display:inline-flex;align-items:center;justify-content:center;min-width:36px;min-height:36px;
+  border-radius:999px;color:var(--ss);border:1px solid var(--line);background:var(--card)}
+.favstar{font-size:19px;line-height:1;color:var(--line);cursor:pointer;padding:6px;user-select:none;transition:color .15s}
+.favstar.on{color:var(--red)}
+
+/* ---------- 图表图例 ---------- */
+.legend{display:flex;gap:12px;flex-wrap:wrap;margin:2px 0 8px}
+.lg{display:inline-flex;align-items:center;gap:5px;font-size:12px;color:var(--muted);cursor:pointer;
+  user-select:none;padding:4px 2px;transition:opacity .15s}
+.lg i{width:8px;height:8px;border-radius:50%;display:inline-block;background:currentColor}
+.lg.on{color:var(--ink-2)}
+.lg:not(.on){opacity:.4}
+.lg.dim{opacity:.3}
+.lg.focus{color:var(--ink);font-weight:600}
+
+/* ---------- 图片 ---------- */
+.photo{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.photo img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+
+/* ---------- 弹层 ---------- */
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(28,22,14,.42);display:none;align-items:flex-end}
+.sheet.open{display:flex}
+.sheet.full .panel{border-radius:0;max-height:none;height:100vh;height:100dvh;max-width:100%;
+  padding-top:calc(14px + env(safe-area-inset-top));padding-bottom:calc(20px + env(safe-area-inset-bottom));
+  position:fixed;top:0;left:0;right:0;bottom:0;width:100%}
+body.sheet-open{overflow:hidden}
+.panel.sheet-photo{max-height:78vh}
+.panel{background:var(--card);width:100%;max-width:720px;margin:0 auto;border-radius:20px 20px 0 0;
+  padding:16px 16px calc(20px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto;box-shadow:var(--shadow-l)}
+.panel h3{margin:0 0 8px;font-size:16px}
+
+/* ---------- 提示 ---------- */
+.toast{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom));transform:translateY(16px);
+  background:var(--ink);color:var(--bg);padding:9px 16px;border-radius:999px;font-size:13px;opacity:0;
+  transition:.22s;pointer-events:none;z-index:30;box-shadow:var(--shadow)}
+.toast.show{opacity:1;transform:translateY(0)}
+
+/* ---------- 杂项 ---------- */
+input.mini{padding:8px 10px;font-size:15px}
+.dt{display:flex;gap:8px;align-items:center}
+.dt input[type=date],.dt input[type=time]{width:auto}
+.pager{display:flex;align-items:center;justify-content:center;gap:14px;margin-top:12px}
+.pbtn{border:1px solid var(--line);background:var(--card);border-radius:10px;font-size:16px;padding:4px 12px;cursor:pointer;color:var(--ink);min-height:36px}
+.pbtn:disabled{opacity:.35}
+.pill.save{background:none;border:1px solid var(--line);color:var(--ink)}
+.avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--accent-soft);overflow:hidden;font-size:14px;color:var(--accent-ink)}
+.avatar img{width:100%;height:100%;object-fit:cover}
+.fab{position:fixed;right:18px;bottom:calc(82px + env(safe-area-inset-bottom));width:54px;height:54px;border-radius:50%;
+  border:0;background:var(--accent);color:#fff;font-size:26px;line-height:1;box-shadow:var(--shadow);cursor:pointer;z-index:9}
+
+/* ---------- 地图 ---------- */
+.prov{fill:#dcd6ca;stroke:var(--card);stroke-width:.55;cursor:pointer;transition:fill .15s}
+.prov:hover{stroke:var(--accent);stroke-width:1}
+.prov.visited{fill:var(--red)}
+.prov.plan{fill:var(--purple)}
+@media (prefers-color-scheme: dark){.prov{fill:#3a352e;stroke:#232019}}
+
+/* ---------- 双笙主题 ---------- */
+.ss-hero{display:flex;gap:14px;align-items:center;padding:16px}
+.ss-hero-img{width:72px;height:72px;border-radius:16px;flex:0 0 72px;background-size:cover;background-position:center;background-color:var(--ss-soft);border:1px solid var(--line)}
+.ss-hero-text{flex:1;min-width:0}
+.ss-name{font-size:19px;font-weight:600;letter-spacing:.14em;color:var(--ink)}
+.ss-sub{font-size:12px;font-weight:400;letter-spacing:.04em;color:var(--ss);margin-left:8px}
+
+/* 标题层级：页面卡片的大标题用尺寸而不是颜色区分 */
+.block>h2{font-size:15px!important;color:var(--ink)!important;font-weight:600!important;letter-spacing:.02em!important}
+.block.hero>h2{color:var(--ink)!important}
+.line-title{font-size:12px!important;color:var(--muted)!important;letter-spacing:.08em!important}
+/* 大号统计数字去掉多余留白 */
+.stat3 .delta{height:16px}
+
+/* ---------- 双笙：横幅轮播 + 封面 ---------- */
+.ss-hero2{position:relative;padding:0;overflow:hidden;border:0;background:var(--card-2);box-shadow:var(--shadow)}
+.ss-hero-line{font-size:12px;color:rgba(255,255,255,.9);margin-top:3px;text-shadow:0 1px 6px rgba(0,0,0,.4);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.song .cov{width:38px;height:38px;border-radius:9px;object-fit:cover;flex:0 0 38px;border:1px solid var(--line);cursor:pointer}
+
+/* ---------- 今日问候 ---------- */
+.hello{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.hello-av{width:44px;height:44px;border-radius:50%;object-fit:cover;border:1.5px solid var(--card);box-shadow:0 2px 10px rgba(74,58,36,.16);background:var(--card-2)}
+.hello-txt{flex:1;min-width:0}
+.hello-name{font-size:15px;font-weight:600;letter-spacing:.04em}
+.hello-sub{font-size:12px;color:var(--muted);margin-top:1px}
+
+/* ---------- 双笙：收藏页 ---------- */
+.ss-note{display:flex;gap:12px;align-items:center;padding:4px 0}
+.ss-note img{width:64px;height:64px;border-radius:14px;object-fit:cover;border:1px solid var(--line)}
+.ss-note p{margin:0;font-size:13px;color:var(--ink-2);line-height:1.65}
+
+/* 收藏按钮：选中时紫色 */
+.pill.fav-on{background:var(--purple);border-color:var(--purple);color:#fff;box-shadow:0 2px 10px rgba(124,107,176,.28)}
+
+/* ---------- 歌曲封面（多张） ---------- */
+.cov-list{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
+.cov-cell{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--line);background:var(--card-2)}
+.cov-cell img{display:block;width:100%;aspect-ratio:1;object-fit:cover}
+.cov-del{position:absolute;right:4px;top:4px;width:24px;height:24px;border-radius:50%;border:0;
+  background:rgba(20,16,12,.62);color:#fff;font-size:14px;line-height:1;cursor:pointer}
+.cov-badge{position:absolute;left:4px;bottom:4px;font-size:10px;padding:1px 6px;border-radius:999px;
+  background:var(--accent);color:#fff}
+.song-cover{margin-top:12px;position:relative}
+.song-cover img{display:block;width:100%;max-width:220px;margin:0 auto;aspect-ratio:1;object-fit:cover;
+  border-radius:16px;border:1px solid var(--line);box-shadow:var(--shadow)}
+.cov-dots{display:flex;gap:6px;justify-content:center;margin-top:8px}
+.cov-dots i{width:6px;height:6px;border-radius:50%;background:var(--line);cursor:pointer;transition:.15s}
+.cov-dots i.on{background:var(--accent);width:16px;border-radius:3px}
+
+/* ---------- 双笙：用户上传的图片墙 ---------- */
+.ss-hero2{background:var(--card);padding:0;overflow:hidden}
+.ss-hero2 .ss-hero2 .ss-name{color:var(--ink)}
+.ss-hero2 .ss-sub{color:var(--ss)}
+.ss-hero2 .ss-hero-line{color:var(--muted);text-shadow:none}
+.ss-photos{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:10px 16px 0}
+.ss-ph{position:relative;border-radius:12px;overflow:hidden;border:1px solid var(--line);cursor:pointer;background:var(--card-2)}
+.ss-ph img{display:block;width:100%;aspect-ratio:1;object-fit:cover}
+.ss-ph-c{position:absolute;right:4px;bottom:4px;font-size:10px;padding:1px 6px;border-radius:999px;
+  background:rgba(20,16,12,.6);color:#fff}
+.ss-hero2 .pill{margin:0 16px 16px;width:calc(100% - 32px)}
+
+/* ---------- 全屏看图 ---------- */
+.img-view{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  padding:calc(20px + env(safe-area-inset-top)) 16px calc(30px + env(safe-area-inset-bottom));
+  background:rgba(16,13,10,.94);cursor:zoom-out}
+.img-view img{max-width:100%;max-height:100%;object-fit:contain;border-radius:8px;box-shadow:0 10px 40px rgba(0,0,0,.5)}
+.sheet.full .panel:has(.img-view){background:transparent;overflow:hidden;padding:0}
+
+/* 详情页：容器撑满，保证底部有可点的空白区 */
+/* 图片详情：底部半屏弹层，上方露出图集，点上方遮罩即可返回 */
+.detail-wrap{display:block}
+
+/* ---------- 子页面/总览的常驻返回条 ---------- */
+.pagebar{position:sticky;top:0;z-index:5;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:10px 0;margin:-2px 0 10px;background:color-mix(in srgb,var(--card) 92%,transparent);
+  backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border-bottom:1px solid var(--line-soft)}
+.pagebar b{font-size:15px}
+
+/* 今日问候：纯文字版（暂不使用人物头像） */
+.hello{display:flex;align-items:center;gap:10px;margin-bottom:12px}
+.hello-txt{min-width:0}
+.hello-name{font-size:16px;font-weight:600;letter-spacing:.04em}
+.hello-sub{font-size:12px;color:var(--muted);margin-top:2px}
+</style>
+</head>
+<body>
+<div class="top"><div class="row" style="gap:8px"><div class="logo" onclick="openSettings()" style="width:30px;height:30px;border-radius:50%;background:var(--card);border:1px solid var(--line);cursor:pointer;overflow:hidden"></div><h1 onclick="openSettings()" style="cursor:pointer">空</h1></div><span class="sub" id="todayLabel"></span></div>
+<div class="offline" id="offlineNote">离线：歌曲和打包清单模板没加载（用电脑上的「启动工作台.bat」打开即可）。</div>
+<main><div id="pages"></div><section id="pg-other" class="hidden"></section></main>
+<nav id="nav"></nav>
+<div class="sheet" id="sheet"><div class="panel" id="panel"></div></div>
+<div class="toast" id="toast"></div>
+<script src="data/china_provinces.js"></script>
+<script>
+/* ================= 基础 ================= */
+const $=(s,r=document)=>r.querySelector(s), $$=(s,r=document)=>[...r.querySelectorAll(s)];
+const LS='kong.v3';
+const store={
+  get(k,d){try{const v=localStorage.getItem(LS+'.'+k);return v==null?d:JSON.parse(v)}catch(e){return d}},
+  set(k,v){try{localStorage.setItem(LS+'.'+k,JSON.stringify(v))}catch(e){toast('存储可能满了，先导出备份')}},
+  all(){const o={};for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(k.startsWith(LS+'.'))o[k.slice(LS.length+1)]=store.get(k.slice(LS.length+1),null)}return o},
+  putAll(o){Object.keys(o).forEach(k=>store.set(k,o[k]))}
+};
+let COVER_SET={};
+const pad=n=>String(n).padStart(2,'0');
+const ymd=(d=new Date())=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const today=()=>ymd();
+const hhmm=(d=new Date())=>pad(d.getHours())+':'+pad(d.getMinutes());
+const dtLabel=(d,t)=>{const m=/^(\d{4})-(\d{2})-(\d{2})$/.exec(d||'');return m?(m[1]+'/'+m[2]+'/'+m[3]+' '+(t||'00:00')):((d||'')+' '+(t||''))};
+const shortText=(s,n)=>{s=String(s||'');return s.length>n?s.slice(0,n)+'…':s};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=p=>p+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+let tt=null;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),1600)}
+function openSheet(h){
+  $('#panel').innerHTML=h;
+  const pn=document.getElementById('panel');
+  if(pn){pn.classList.toggle('sheet-photo',!!window._sheetPhoto);window._sheetPhoto=false}
+  const sh=document.getElementById('sheet');
+  if(!window._keepFull)sh.classList.remove('full');
+  window._keepFull=false;
+  sh.classList.add('open');
+  if(sh.classList.contains('full'))document.body.classList.add('sheet-open');
+}
+function closeSheet(){
+  $('#sheet').classList.remove('open');
+  document.getElementById('sheet').classList.remove('full');
+  document.body.classList.remove('sheet-open');
+  window._photoImgOpen=false;
+}
+$('#sheet').addEventListener('click',e=>{
+  if(e.target.id!=='sheet')return;
+  const t=document.getElementById('panel').innerText||'';
+  if(document.querySelector('.img-view')){imgBack();return}
+  if(window._ssPhotoId && (t.includes('删除这张图片'))){ssPhotoClose();return}
+  if(window._layer==='album' && t.includes('张图')){closeSheet();return}
+  closeSheet();
+});
+function download(name,text,type){const b=new Blob([text],{type:(type||'text/plain')+';charset=utf-8'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),3000)}
+
+const D={fan:null,trip:null};
+function withTimeout(promise,ms){
+  return Promise.race([promise,new Promise(function(res){setTimeout(res,ms)})]);
+}
+async function loadData(){
+  const grab=async(k,f)=>{try{const r=await fetch(f,{cache:'no-store'});if(r.ok)D[k]=await r.json()}catch(e){}};
+  await grab('fan','data/shuangsheng.json');await grab('trip','data/trip.json');
+  await withTimeout(new Promise(function(ok){const sc=document.createElement('script');sc.src='data/covers.data.js';sc.onload=ok;sc.onerror=ok;document.head.appendChild(sc)}),800);
+  if(window.COVER_LIST){const o={};window.COVER_LIST.forEach(function(t){o[t]=1});COVER_SET=o;window.COVER_SET=o}
+  if(!D.fan){try{await new Promise((ok,no)=>{const s=document.createElement('script');s.src='data/shuangsheng.data.js';s.onload=ok;s.onerror=no;document.head.appendChild(s)});D.fan=window.SS||null}catch(e){}}
+  document.body.dataset.offline=(D.fan&&D.trip)?'0':'1';
+}
+
+/* ================= 导航 ================= */
+const PAGES=[['today','今日','today'],['fan','双笙','fan'],['food','饮食','food'],['body','体重','body'],['hospital','医院','hospital'],['trip','旅行','trip'],['diary','日记','diary']];
+let cur='today';
+const ICONS={
+  today:'<path d="M12 3v2M12 19v2M5 12H3M21 12h-2M7.05 7.05 5.64 5.64M18.36 18.36l-1.41-1.41M7.05 16.95l-1.41 1.41M18.36 5.64l-1.41 1.41"/><circle cx="12" cy="12" r="3.6"/>',
+  fan:'<path d="M9 18V6l10-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>',
+  food:'<path d="M4 10h16a8 8 0 0 1-8 8 8 8 0 0 1-8-8Z"/><path d="M8 6.5c0-1 1-1.3 1-2M12 6c0-1 1-1.3 1-2"/>',
+  body:'<path d="M12 4v3M6 8h12l-2 2v8a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-8L6 8Z"/>',
+  hospital:'<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M12 8.5v7M8.5 12h7"/>',
+  trip:'<rect x="3.5" y="7.5" width="17" height="11" rx="2.5"/><path d="M9 7.5V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.5M3.5 12.5h17"/>',
+  diary:'<path d="M5 4.5h9.5A2.5 2.5 0 0 1 17 7v13H7.5A2.5 2.5 0 0 1 5 17.5v-13Z"/><path d="M17 7h2v13H7.5"/>'
+};
+function icon(k,cls){return '<svg class="ico '+(cls||'')+'" viewBox="0 0 24 24" aria-hidden="true">'+(ICONS[k]||'')+'</svg>'}
+function renderNav(){$('#nav').innerHTML=PAGES.map(([k,t,ic])=>`<button class="${k===cur?'on':''}" onclick="go('${k}')">${icon(ic)}<span>${t}</span></button>`).join('')}
+function go(k){
+  cur=k;const u=new URL(location.href);u.hash=k;history.replaceState(null,'',u);
+  renderNav();['pg-other',...$$('#pages>section').map(s=>s.id)].forEach(id=>{const el=document.getElementById(id);if(el)el.classList.toggle('hidden',id!=='pg-'+k)});
+  R[k]&&R[k]();window.scrollTo({top:0});
+}
+function toggleMore(){closeSheet();go('other')}
+function prof(){const p=store.get('profile',{})||{};return {name:p.name||'空',avatar:p.avatar||''}}
+function openSettings(){
+  const p=store.get('profile',{})||{};
+  openSheet('<div class="row" style="justify-content:space-between"><h3 style="margin:0">设置</h3><button class="plainbtn mut" onclick="closeSheet()">关闭</button></div>'
+    +'<div class="row" style="margin-top:12px"><label style="margin:0;cursor:pointer"><div class="avatar" id="avPreview" style="margin:0">'+(p.avatar?'<img src="'+p.avatar+'">':'空')+'</div><input type="file" accept="image/*" onchange="pickAvatar(this)" style="display:none"></label>'
+    +'<div style="flex:1"><label style="margin:0 0 4px">名称</label><input id="set_name" value="'+esc(p.name||'空')+'" onchange="saveName(this.value)"></div></div>'
+    +'<div class="line" style="margin-top:16px" onclick="closeSheet();go(\'other\')" style="cursor:pointer"><span>备份与数据</span><span class="muted">›</span></div>'
+    +'<div class="line" id="installRow" style="display:none" onclick="installApp()" style="cursor:pointer"><span>添加到主屏幕</span><span class="muted">›</span></div>');
+}
+function saveName(v){
+  const p=store.get('profile',{})||{};
+  p.name=(v||'').trim()||'空';
+  store.set('profile',p);applyProfile();
+}
+function pickAvatar(inp){const f=inp.files[0];if(!f)return;compressPhoto(f,function(data){const p=store.get('profile',{})||{};p.avatar=data;store.set('profile',p);$('#avPreview').innerHTML='<img src="'+data+'">';applyProfile()},160)}
+function saveSettings(){
+  const p=store.get('profile',{})||{};
+  p.name=($('#set_name')?$('#set_name').value.trim():p.name)||'空';
+  store.set('profile',p);closeSheet();applyProfile();toast('已保存');
+}
+function applyProfile(){
+  const pr=prof();
+  const h1=document.querySelector('.top h1');
+  if(h1)h1.textContent=pr.name;
+  const lg=document.querySelector('.top .logo');
+  if(lg&&pr.avatar)lg.innerHTML='<img src="'+pr.avatar+'" style="width:100%;height:100%;border-radius:50%;object-fit:cover">';
+  document.title=pr.name;
+  const lg0=document.querySelector('.top .logo');if(lg0&&!pr.avatar)lg0.innerHTML='';
+}
+
+function toggleCollapse(id,btn){
+  const el=document.getElementById(id);if(!el)return;
+  el.classList.toggle('hidden');
+  if(btn)btn.textContent=el.classList.contains('hidden')?(btn.dataset.open||'展开'):'收起';
+}
+function moreSheet(){
+  return `<h3 style="margin:0 0 2px">空</h3>
+    <div class="line" onclick="closeSheet();go('other')"><span>备份与资料</span><span class="muted">›</span></div>
+    <div class="line" id="installRow" style="display:none" onclick="installApp()"><span>添加到主屏幕</span><span class="muted">›</span></div>
+    <div class="line" onclick="closeSheet()"><span class="muted">关闭</span></div>`;
+}
+let deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferredPrompt=e;const r=$('#installRow');if(r)r.style.display='flex'});
+function installApp(){
+  if(deferredPrompt){deferredPrompt.prompt();deferredPrompt=null;return}
+  openSheet(`<h3>添加到主屏幕</h3><div class="muted" style="line-height:1.9">iPhone：Safari 右下角「分享」→「添加到主屏幕」。<br>安卓：Chrome 右上角菜单 →「安装应用」。<br>要用 Safari / Chrome 打开，微信里打开是不行的。</div><div class="row" style="margin-top:12px"><button class="pill on" onclick="closeSheet()">好</button></div>`);
+}
+
+/* ================= 今日 ================= */
+function dayGreeting(){
+  const d=new Date();const h=d.getHours();
+  const wd=['日','一','二','三','四','五','六'][d.getDay()];
+  const part=h<5?'夜深了':h<9?'早上好':h<12?'上午好':h<14?'中午好':h<18?'下午好':h<22?'晚上好':'夜深了';
+  return part+' · 周'+wd;
+}
+function kpiHtml(v,u){
+  return v==null||v===''?'<span class="blank">—</span>':'<span class="num">'+esc(String(v))+'</span><span class="u">'+u+'</span>';
+}
+function renderToday(){
+  const b=store.get('body',{});const t=today();
+  const w=[...Object.entries(store.get('weight',{})).sort((a,b)=>a[0].localeCompare(b[0])).map(([k,v])=>({d:k,am:v.am,pm:v.pm}))];
+  const lastW=w.length?w[w.length-1]:{};
+  const diffAm=(w.length>1&&lastW.am!=null&&w[w.length-2].am!=null)?(lastW.am-w[w.length-2].am):null;
+  const dt=store.get('diary',[]).filter(function(x){return x.date===t})[0];
+  const slp=(store.get('sleep',{})||{})[t];
+  const sh=slp?sleepHours(slp):null;
+  const deltaCls=diffAm==null?'':(diffAm>0?'up':'down');
+  const deltaTxt=diffAm==null?'':'<div class="delta '+deltaCls+'">'+(diffAm>0?'+':'')+diffAm.toFixed(1)+' kg</div>';
+
+  const line=showLine(), food=foodTeaser();
+  let diaryPrev='';
+  if(dt){
+    const txt=dt.text||'';
+    diaryPrev='<div class="line-preview" style="white-space:normal;cursor:pointer" onclick="go(&quot;diary&quot;)">'+esc(shortText(txt||((dt.photos||[]).length?'图片 '+(dt.photos||[]).length+' 张':''),46))+'</div>';
+  }
+
+  $('#pg-today').innerHTML=`
+    <div class="block hero">
+      <div class="hello">
+        <div class="hello-txt"><div class="hello-name">今天</div><div class="hello-sub">${dayGreeting()}</div></div>
+      </div>
+      <div class="stat3">
+        <div><div class="v">${kpiHtml(lastW.am==null?null:lastW.am,'kg')}</div><div class="k">早上</div>${deltaTxt||'<div class="delta">&nbsp;</div>'}</div>
+        <div><div class="v">${kpiHtml(lastW.pm==null?null:lastW.pm,'kg')}</div><div class="k">睡前</div><div class="delta">&nbsp;</div></div>
+        <div><div class="v">${kpiHtml(sh,'h')}</div><div class="k">睡眠</div><div class="delta">&nbsp;</div></div>
+      </div>
+      <div class="row" style="margin-top:14px;gap:10px">
+        <button class="pill" style="flex:1" onclick="go('body')">记体重</button>
+        <button class="pill" style="flex:1" onclick="go(&quot;diary&quot;)">写日记</button>
+      </div>
+    </div>
+    <div class="block${line?'':' is-empty'}"><div class="line-title">线下</div>${line}</div>
+    <div class="block${food?'':' is-empty'}"><div class="line-title">饮食</div>${food}</div>
+    <div class="block${diaryPrev?'':' is-empty'}"><div class="line-title">日记</div>${diaryPrev}</div>
+    `;
+}
+function upcomingVisits(n){const v=hospStore().visits.filter(x=>x.date>=today()).sort((a,b)=>a.date.localeCompare(b.date));return n?v.slice(0,n):v}
+function daysTo(d){return Math.round((new Date(d+'T00:00:00')-new Date(today()+'T00:00:00'))/864e5)}
+function showLine(){
+  const lives=(store.get('fan',{}).lives||[]);
+  if(!lives.length)return '';
+  const last=lives.slice().sort((a,b)=>((b.date||'')+(b.time||'')).localeCompare((a.date||'')+(a.time||'')))[0];
+  const line=[last.title,last.city,last.place].filter(Boolean).join(' · ');
+  return '<div class="line-preview">'+esc(dtLabel(last.date,last.time))+(line?' · '+esc(line):'')+'</div>';
+}
+function foodTeaser(){
+  const t=today();
+  const meals=(store.get('food',{})[t])||[];
+  if(!meals.length)return '';
+  const txt=meals.map(function(m){return m.text||'📷'}).join(' · ');
+  return '<div class="line-preview" style="white-space:normal">'+esc(txt)+'</div>';
+}
+
+/* ================= 双笙 ================= */
+const fanState=()=>store.get('fan',{});
+const TYPE_OPTS=['原唱','翻唱','改编','影视','游戏','其他','合唱'];
+function writeFan(st){
+  localStorage.setItem('kong.v3.fan', JSON.stringify(st));
+}
+const SS_BANNERS=6;
+function ssBannerNext(){
+  window._ssDay=today();
+  window._ssIdx=((window._ssIdx||0)+1)%SS_BANNERS;
+  renderFan();
+}
+function mergedWorks(){
+  const st=fanState();const saved=st.works;
+  if(!saved)return (D.fan?.works||[]).map(w=>Object.assign({id:uid('w')},w));
+  const base=Object.fromEntries((D.fan?.works||[]).map(w=>[w.title,w]));
+  const list=saved.map(w=>Object.assign({},base[w.title]||{},w));
+  return list;
+}
+function saveWorks(list){const st=fanState();st.works=list;saveFan(st)}
+const PAGE_SIZE=10;
+let livePage=1,workPage=1,workTab='all';
+function pager(total,cur,fn){
+  const pages=Math.max(1,Math.ceil(total/PAGE_SIZE));
+  if(pages<=1)return '';
+  return '<div class="pager"><button class="pbtn" onclick="'+fn+'('+(cur-1)+')" '+(cur<=1?'disabled':'')+'>‹</button><span class="muted">'+cur+' / '+pages+'</span><button class="pbtn" onclick="'+fn+'('+(cur+1)+')" '+(cur>=pages?'disabled':'')+'>›</button></div>';
+}
+function setLivePage(n){livePage=Math.max(1,n);renderFan()}
+function setWorkPage(n){workPage=Math.max(1,n);drawWorks()}
+/* ---------- 双笙：用户上传的图片 + 评论 ---------- */
+const ssPhotos=()=>store.get('ssphotos',[])||[];
+function saveSsPhotos(list){store.set('ssphotos',list)}
+function ssAddPhotos(inp){
+  pickImages(inp,function(urls){
+    const list=ssPhotos();
+    urls.forEach(function(u){list.unshift({id:uid('sp'),src:u,note:'',date:today(),comments:[]})});
+    saveSsPhotos(list);
+    renderFan();
+    toast('已添加');
+  });
+}
+/* 完整图集：网格列出全部图片，点一张看详情 */
+function ssAlbumClose(){closeSheet()}
+function openSsAlbum(openId){
+  if(openId){openSsPhoto(openId);return}
+  const list=ssPhotos();
+  let grid='';
+  list.forEach(function(ph){
+    const cn=(ph.comments||[]).length;
+    grid+='<div class="ss-ph"><img src="'+ph.src+'" alt="" loading="lazy" onclick="openSsPhoto(\''+ph.id+'\')">'
+      +(cn?'<span class="ss-ph-c">💬 '+cn+'</span>':'')+'</div>';
+  });
+  window._layer='album';
+  window._keepFull=true;
+  $('#sheet').classList.add('full');
+  openSheet('<div class="pagebar"><b>'+list.length+' 张图</b>'
+    +'<button class="plainbtn mut" onclick="ssAlbumClose()">关闭</button></div>'
+    +'<div class="ss-photos" style="padding:12px 0 0">'+(grid||'')+'</div>'
+    +'<label class="pill" style="justify-content:center;margin-top:14px;width:100%">上传图片<input type="file" accept="image/*" multiple onchange="ssAddPhotos(this)" style="display:none"></label>');
+}
+function openSsPhoto(id,from){
+  const list=ssPhotos();
+  const ph=list.find(function(x){return x.id===id});
+  if(!ph){toast('没找到');return}
+  window._ssPhotoId=id;
+  window._photoImgOpen=false;
+  // 不要全屏：从底部升起，上方露出上一层（图集）的一部分
+  window._keepFull=false;
+  window._sheetPhoto=true;
+  // 记录来源层：从图集点开 -> 'album'，从首页点开 -> 'home'
+  window._photoFrom=(from==='album'||window._layer==='album')?'album':'home';
+  let cm='';
+  (ph.comments||[]).forEach(function(c,i){
+    cm+='<div class="line" style="display:flex;gap:8px;align-items:flex-start">'
+      +'<div style="flex:1"><div>'+esc(c.text)+'</div><div class="muted" style="font-size:11px">'+esc(c.date||'')+'</div></div>'
+      +'<button class="plainbtn xs mut" onclick="delSsComment('+i+')">删除</button></div>';
+  });
+  openSheet('<div id="ssphoto_detail" class="detail-wrap">'
+    +'<div class="row" style="justify-content:space-between"><b>'+(ph.date||'')+'</b></div>'
+    +'<img src="'+ph.src+'" style="width:100%;border-radius:14px;margin-top:8px" onclick="ssShowPhotoImg(\''+ph.src+'\')">'
+    +'<label>评论'+((ph.comments||[]).length?'（'+ph.comments.length+'）':'')+'</label>'
+    +cm
+    +'<div class="row" style="margin-top:8px"><input id="ss_cmt" placeholder="写评论" style="flex:1"><button class="pill" onclick="addSsComment()">添加</button></div>'
+    +'<div class="row" style="margin-top:14px"><button class="plainbtn sm" style="color:var(--danger)" onclick="delSsPhoto(\''+id+'\')">删除这张图片</button></div>'
+    +'</div>');
+}
+/* 点空白处返回：容器空白、或弹层面板留白都算 */
+function bindBlankClose(wrapId,fn){
+  const wrap=document.getElementById(wrapId);
+  const panel=document.getElementById('panel');
+  function hit(e){
+    const t=e.target;
+    if(t===wrap||t===panel)return true;
+    return t.classList&&t.classList.contains('detail-wrap');
+  }
+  if(wrap)wrap.onclick=function(e){if(hit(e))fn()};
+  if(panel)panel.onclick=function(e){if(hit(e))fn()};
+}
+function ssShowPhotoImg(src){
+  window._photoImgOpen=true;
+  showImg(src);
+}
+function ssPhotoClose(){
+  if(window._photoFrom==='album'||window._layer==='album'){openSsAlbum();return}
+  closeSheet();
+}
+function saveSsNote(){
+  const el=document.getElementById('ss_note');if(!el)return;   // 说明已移除，保留兼容
+  const list=ssPhotos();const ph=list.find(function(x){return x.id===window._ssPhotoId});
+  if(!ph)return;
+  ph.note=el.value.trim();saveSsPhotos(list);
+}
+function addSsComment(){
+  const inp=document.getElementById('ss_cmt');const txt=inp?(inp.value||'').trim():'';if(!txt)return;
+  const list=ssPhotos();const ph=list.find(function(x){return x.id===window._ssPhotoId});if(!ph)return;
+  ph.comments=ph.comments||[];ph.comments.push({date:today(),text:txt});
+  saveSsPhotos(list);openSsPhoto(window._ssPhotoId);renderFan();
+}
+function delSsComment(i){
+  const list=ssPhotos();const ph=list.find(function(x){return x.id===window._ssPhotoId});if(!ph||!ph.comments)return;
+  ph.comments.splice(i,1);saveSsPhotos(list);openSsPhoto(window._ssPhotoId);renderFan();
+}
+function delSsPhoto(id){
+  if(!confirm('删除这张图片和它的评论？'))return;
+  saveSsPhotos(ssPhotos().filter(function(x){return x.id!==id}));
+  closeSheet();renderFan();toast('已删除');
+}
+function renderFan(){
+  const works=mergedWorks();
+  const _st=fanState();_st.works=works;saveFan(_st);
+  window._fanWorks=works;
+  const lives=(_st.lives||[]).slice().sort(function(a,b){return ((b.date||'')+(b.time||'')).localeCompare((a.date||'')+(a.time||''))});
+  livePage=Math.min(livePage,Math.max(1,Math.ceil(lives.length/PAGE_SIZE)));
+  const liveSlice=lives.slice((livePage-1)*PAGE_SIZE,livePage*PAGE_SIZE);
+  let liveHtml='';
+  for(let i=0;i<liveSlice.length;i++){
+    const l=liveSlice[i];
+    liveHtml+='<div class="song"><div class="t" onclick="openLive(\''+l.id+'\')"><b>'+esc(l.title||'（未填名称）')+'</b></div><button class="plainbtn sm mut" onclick="openLive(\''+l.id+'\')">详情</button></div>';
+  }
+  const now=lives.length?lives[0]:null;
+  const heroLine=now?('最近一次 · '+esc(dtLabel(now.date,now.time))+(now.title?' · '+esc(now.title):'')):'';
+  const photos=ssPhotos();
+  const PREVIEW=3;                       // 首页只露前 3 张
+  const shown=photos.slice(0,PREVIEW);
+  let ssGrid='';
+  for(let k=0;k<shown.length;k++){
+    const ph=shown[k];
+    const cn=(ph.comments||[]).length;
+    ssGrid+='<div class="ss-ph">'
+      +'<img src="'+ph.src+'" alt="" loading="lazy" onclick="openSsAlbum(\''+ph.id+'\')">'
+      +(cn?'<span class="ss-ph-c">💬 '+cn+'</span>':'')+'</div>';
+  }
+  const moreCount=photos.length;
+  const albumBtn=photos.length
+    ? '<button class="pill" style="justify-content:center;margin-top:10px;width:calc(100% - 32px);margin-left:16px" onclick="openSsAlbum()">查看全部图集（'+moreCount+'）</button>'
+    : '';
+  $('#pg-fan').innerHTML=
+    '<div class="block ss hero ss-hero2">'
+    +'<div class="ss-banner-text"><div class="ss-name">双笙<span class="ss-sub">陈元汐</span></div>'
+    +(heroLine?'<div class="ss-hero-line">'+heroLine+'</div>':'')+'</div>'
+    +'<div class="ss-photos">'+(ssGrid||'')+'</div>'
+    +albumBtn
+    +'<label class="pill" style="justify-content:center;margin-top:8px;width:calc(100% - 32px);margin-left:16px">上传图片<input type="file" accept="image/*" multiple onchange="ssAddPhotos(this)" style="display:none"></label>'
+    +'</div>'
+    +'<div class="block"><div class="row" style="justify-content:space-between"><h2 style="margin:0">已去线下 <span class="muted">'+lives.length+'</span></h2><button class="pill" onclick="newLive()">＋</button></div>'
+    +liveHtml+pager(lives.length,livePage,'setLivePage')+'</div>'
+    +'<div class="block"><div class="row" style="justify-content:space-between"><h2 style="margin:0">歌曲 <span class="muted">'+works.length+'</span></h2><span><button id="favBtn" class="pill" onclick="workTab=workTab===\'fav\'?\'all\':\'fav\';renderFan()">收藏</button> <button class="pill" onclick="editWork(null)">＋</button></span></div>'
+    +'<input class="mini" id="workSearch" placeholder="搜索歌曲" oninput="workPage=1;drawWorks()" style="margin-top:8px">'
+    +'<div id="works" style="margin-top:6px"></div></div>';
+  var fb=document.getElementById('favBtn');
+  if(fb)fb.classList.toggle('fav-on',workTab==='fav');
+  drawWorks();
+}
+function openLive(id){
+  const l=(fanState().lives||[]).find(function(x){return x.id===id});
+  if(!l){toast('没有这条');return}
+  const photos=l.photos||[];
+  let ph='';
+  for(let i=0;i<photos.length;i++){ph+='<img src="'+photos[i]+'" onclick="showImg(\''+photos[i]+'\')">'}
+  const where=[l.city,l.place].filter(Boolean).join(' · ');
+  openSheet('<div class="row" style="justify-content:space-between;align-items:baseline">'
+    +'<b style="font-size:17px">'+esc(l.title||'（未填名称）')+'</b>'
+    +'<span><button class="plainbtn sm mut" onclick="editLive(\''+id+'\')">编辑</button>'
+    +'<button class="plainbtn sm mut" onclick="delLive(\''+id+'\')">删除</button></span></div>'
+    +'<div class="muted" style="margin-top:6px">'+esc(dtLabel(l.date,l.time))+(where?' · '+esc(where):'')+'</div>'
+    +'<div style="margin-top:10px">'+(l.summary?esc(l.summary):'')+'</div>'
+    +'<div class="row" style="margin-top:10px">'
+    +(ph?'<div class="photo" style="width:100%">'+ph+'</div>':'')
+    +'<label class="pbtn" style="cursor:pointer">＋<input type="file" accept="image/*" multiple onchange="addPhotoTo(\'live\',\''+id+'\',this)" style="display:none"></label>'
+    +'</div>'
+    +'<div class="row" style="margin-top:14px;justify-content:flex-end"><button class="plainbtn mut" onclick="closeSheet()">关闭</button></div>');
+}
+function isPhone(){
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+}
+function musicUrl(w){
+  if(w.url)return w.url;
+  const q=encodeURIComponent('双笙 '+w.title);
+  if(isPhone()){
+    // 手机上：唤起 QQ 音乐 App（装了就直接打开，没装会落到网页/下载页）
+    return 'qqmusic://qq.com/ui/search?p='+q;
+  }
+  // 电脑上：App 协议打不开，走 QQ 音乐网页搜索
+  return 'https://y.qq.com/n/ryqq/search?w='+q;
+}
+function drawWorks(){
+  const all=window._fanWorks||mergedWorks();
+  const q=(document.getElementById('workSearch')&&document.getElementById('workSearch').value||'').trim().toLowerCase();
+  let list=workTab==='fav'?all.filter(function(w){return isFav(w)}):all.slice();
+  if(q)list=list.filter(function(w){return (w.title||'').toLowerCase().indexOf(q)>=0});
+  const pages=Math.max(1,Math.ceil(list.length/PAGE_SIZE));
+  workPage=Math.min(workPage,pages);
+  const slice=list.slice((workPage-1)*PAGE_SIZE,workPage*PAGE_SIZE);
+  const html=workRows(slice)+pager(list.length,workPage,'setWorkPage');
+  const el=document.getElementById('works');
+  if(el)el.innerHTML=html;
+}
+function expandWorks(){}
+function workRows(list){
+  window._fanPage=list;
+  const st=fanState();
+  const src=workTab==='fav'?list.filter(function(w){return isFav(w)}):list;
+  let html='';
+  for(let k=0;k<src.length;k++){
+    const w=src[k];
+    const notes=(st.notes||{})[w.id]||[];
+    const last=notes.length?(notes[notes.length-1].text||''):'';
+    const covList=workCovers(w);
+    const cv=covList.length?covList[0]:'';
+    html+='<div class="song">'
+      +'<span class="favstar'+(isFav(w)?' on':'')+'" onclick="event.stopPropagation();toggleFavQuick(\''+w.id+'\',this)">'+(isFav(w)?'★':'☆')+'</span>'
+      +(cv?'<img class="cov" src="'+cv+'" alt="" loading="lazy" onerror="this.style.display=\'none\'" onclick="openSong(\''+w.id+'\')">':'')
+      +'<div class="t" onclick="openSong(\''+w.id+'\')" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><b>'+esc(w.title)+'</b>'
+      +(last?'<span class="muted" style="margin-left:6px">'+esc(shortText(last,18))+'</span>':'')+'</div>'
+      +'<a class="go note" href="'+musicUrl(w)+'" target="_blank" rel="noopener noreferrer" aria-label="播放">♪</a></div>';
+  }
+  return html;
+}
+function openSong(id){
+  let w=null;
+  const list=window._fanPage||window._fanWorks||mergedWorks();
+  for(let i=0;i<list.length;i++){if(list[i].id===id){w=list[i];break}}
+  if(w===null)w=(window._fanWorks||mergedWorks()).find(function(x){return x.id===id});
+  if(!w){toast('没找到这首歌');return}
+  window._songId=id;
+  const state=fanState();
+  const notes=(state.notes&&state.notes[id])?state.notes[id]:[];
+  let ideaHtml='';
+  for(let k=notes.length-1;k>=0;k--){
+    const n=notes[k];
+    ideaHtml+='<div class="line" style="display:flex;gap:8px;align-items:flex-start">'
+      +'<div style="flex:1"><div>'+esc(n.text)+'</div><div class="muted" style="font-size:11px">'+esc(n.date)+'</div></div>'
+      +'<button class="plainbtn xs mut" onclick="editIdea(\''+id+'\','+k+')">编辑</button>'
+      +'<button class="plainbtn xs mut" onclick="delIdea(\''+id+'\','+k+')">删除</button>'
+      +'</div>';
+  }
+  window._songW=w;
+  const cvs=workCovers(w);
+  const covHtml=cvs.length?'<div id="song_covers" class="song-cover"><img src="'+cvs[0]+'" onclick="showImg(\''+cvs[0]+'\')">'
+      +(cvs.length>1?'<div class="cov-dots">'+cvs.map(function(_,k){return '<i'+(k===0?' class="on"':'')+'" onclick="songCoverAt(window._songW,'+k+')"></i>'}).join('')+'</div>':'')
+      +'</div>':'';
+  openSheet('<div class="row" style="justify-content:space-between"><h3 style="margin:0">'+esc(w.title)+'</h3><button class="plainbtn mut" onclick="closeSheet()">关闭</button></div>'
+    +covHtml
+    +'<label style="margin-top:12px">idea'+(notes.length?'（'+notes.length+'）':'')+'</label>'
+    +ideaHtml
+    +'<textarea id="w_new" placeholder="" onchange="addIdeaNow(this.value)" onblur="addIdeaNow(this.value)"></textarea>'
+    +'<div class="row" style="margin-top:14px"><button class="plainbtn sm mut" onclick="editWork(\''+id+'\')">详情</button>'
+    +'<button class="plainbtn sm mut" onclick="delWork(\''+id+'\')">删除</button></div>');
+}
+function editIdea(songId,k){
+  const state=fanState();
+  const notes=(state.notes&&state.notes[songId])?state.notes[songId]:[];
+  const n=notes[k];if(!n)return;
+  openSheet('<div class="row" style="justify-content:space-between"><h3 style="margin:0">编辑 idea</h3><button class="plainbtn mut" onclick="openSong(\''+songId+'\')">返回</button></div>'
+    +'<textarea id="idea_edit" style="margin-top:12px;min-height:120px">'+esc(n.text)+'</textarea>'
+    +'<div class="row" style="margin-top:12px"><button class="pill save" onclick="saveIdeaEdit(\''+songId+'\','+k+')">完成</button></div>');
+}
+function saveIdeaEdit(songId,k){
+  const ta=document.getElementById('idea_edit');if(!ta)return;
+  const state=fanState();
+  const notes=(state.notes&&state.notes[songId])?state.notes[songId]:[];
+  if(notes[k]){notes[k].text=ta.value.trim();notes[k].date=notes[k].date||today();writeFan(state)}
+  openSong(songId);drawWorks();
+}
+function delIdea(songId,k){
+  const state=fanState();
+  const notes=(state.notes&&state.notes[songId])?state.notes[songId]:[];
+  notes.splice(k,1);
+  writeFan(state);
+  openSong(songId);drawWorks();
+  toast('已删除');
+}
+function addIdeaNow(txt){
+  txt=(txt||'').trim();
+  const id=window._songId;
+  if(!txt||!id)return;
+  const ws=window._fanWorks||mergedWorks();
+  const st=fanState();
+  st.works=ws;
+  st.notes=st.notes||{};
+  st.notes[id]=st.notes[id]||[];
+  st.notes[id].push({date:today(),text:txt});
+  writeFan(st);
+  const ta=document.getElementById('w_new');if(ta)ta.value='';
+  openSong(id);
+  drawWorks();
+  toast('已记下');
+}
+function saveFan(st){writeFan(st)}
+function favMap(){try{return JSON.parse(localStorage.getItem('kong.v3.favs')||'{}')}catch(e){return {}}}
+function isFav(w){return !!(favMap()[w.title]||w.fav)}
+function toggleFavQuick(id,btn){
+  const list=mergedWorks();
+  let title=null;
+  for(let i=0;i<list.length;i++){if(list[i].id===id){title=list[i].title;break}}
+  if(!title&&btn){const n=btn.closest('.song');const t=n?n.querySelector('.t b'):null;title=t?t.textContent:null}
+  if(!title)return;
+  const m=favMap();
+  m[title]=!m[title];
+  try{localStorage.setItem('kong.v3.favs',JSON.stringify(m))}catch(e){}
+  if(btn){btn.textContent=m[title]?'★':'☆';btn.classList.toggle('on',!!m[title])}
+}
+
+
+function toggleFav(id){
+  const ws=mergedWorks();const w=ws.find(x=>x.id===id);w.fav=!w.fav;saveWorks(ws);
+  if($('#panel').classList.contains('open'))openSong(id);
+  renderFan();
+}
+function addNote(id){
+  const txt=$('#w_new').value.trim();const q=$('#w_quote').value.trim();
+  const list=mergedWorks();
+  let w=null;for(let i=0;i<list.length;i++){if(list[i].id===id){w=list[i];break}}
+  if(!w)return;
+  if(q)w.quote=q;
+  const st=fanState();st.works=list;
+  if(txt){st.notes=st.notes||{};st.notes[id]=st.notes[id]||[];st.notes[id].push({date:today(),text:txt})}
+  saveFan(st);
+  if(txt){openSong(id)}else{closeSheet()}
+  if(cur==='fan')renderFan();
+  toast(txt?'已记下':'已保存');
+}
+
+
+function delWork(id){
+  if(!confirm('删除这首歌？'))return;
+  const ws=mergedWorks().filter(x=>x.id!==id);saveWorks(ws);
+  const st=fanState();if(st.notes)delete st.notes[id];saveFan(st);
+  closeSheet();renderFan();
+}
+function editWork(id){
+  const w=id?mergedWorks().find(x=>x.id===id):{id:uid('w'),title:'',type:'原唱',year:'',album:'',url:'',covers:[]};
+  window._workId=id||'';
+  window._wcovers=(w.covers||[]).slice();
+  if(!window._wcovers.length&&COVER_SET[w.title])window._wcovers.push('assets/ss/covers/'+encodeURIComponent(w.title)+'.jpg');
+  const curT=w.type||'原唱';
+  const allT=TYPE_OPTS.indexOf(curT)>=0?TYPE_OPTS:TYPE_OPTS.concat([curT]);
+  const opts=allT.map(t=>'<option '+(curT===t?'selected':'')+'>'+t+'</option>').join('');
+  openSheet('<h3>'+(id?'编辑歌曲':'')+'</h3>'
+    +'<label>歌名</label><input id="e_title" value="'+esc(w.title)+'">'
+    +'<label>类型</label><select id="e_type">'+opts+'</select>'
+    +'<label>年份</label><input id="e_year" value="'+esc(w.year||'')+'" inputmode="numeric">'
+    +'<label>专辑</label><input id="e_album" value="'+esc(w.album||'')+'">'
+    +'<label>播放链接（QQ 音乐，可空）</label><input id="e_url" value="'+esc(w.url||'')+'" placeholder="https://y.qq.com/...">'
+    +'<label>封面（可多张，第一张作为列表封面）</label>'
+    +'<div class="cov-list" id="e_covers">'+coverPickGrid(window._wcovers||[])+'</div>'
+    +'<label class="pill" style="justify-content:center;margin-top:6px">添加封面<input type="file" accept="image/*" multiple onchange="workAddCover(this)" style="display:none"></label>'
+    +'<div class="row" style="margin-top:12px"><button class="pill on" onclick="closeSheet()">完成</button>'+(id?'<button class="pill" onclick="delWork(\''+id+'\')">删除</button>':'')+'</div>');
+  ['e_title','e_type','e_year','e_album','e_url'].forEach(function(k){var el=document.getElementById(k);if(el){el.onchange=function(){saveWork(window._workId||'')};el.onblur=function(){saveWork(window._workId||'')}}});
+  window._workId=id||'';
+  window._wcovers=(w.covers||[]).slice();
+  if(!window._wcovers.length&&COVER_SET[w.title])window._wcovers.push('assets/ss/covers/'+encodeURIComponent(w.title)+'.jpg');
+}
+function saveWork(id,quiet){
+  const titleEl=document.getElementById('e_title');
+  const title=titleEl?titleEl.value.trim():'';
+  if(!title){if(!quiet)toast('歌名不能为空');return}
+  const ws=mergedWorks();
+  const data={title:title,type:$('#e_type').value,year:$('#e_year').value.trim(),album:$('#e_album').value.trim(),url:$('#e_url').value.trim(),covers:(window._wcovers||[]).slice()};
+  if(id){Object.assign(ws.find(x=>x.id===id),data)}else{ws.unshift(Object.assign({id:uid('w'),fav:false,quote:''},data))}
+  saveWorks(ws);renderFan();
+  if(!quiet){closeSheet();toast('已保存')}
+}
+/* ---------- 歌曲封面：多张 ---------- */
+function coverPickGrid(list){
+  if(!list||!list.length)return '';
+  let h='';
+  list.forEach(function(src,i){
+    h+='<div class="cov-cell"><img src="'+src+'" onclick="showImg(\''+src+'\')">'
+      +'<button class="cov-del" onclick="workDelCover('+i+')">×</button>'
+      +(i===0?'<span class="cov-badge">主</span>':'')+'</div>';
+  });
+  return h;
+}
+function workAddCover(inp){
+  pickImages(inp,function(urls){
+    window._wcovers=(window._wcovers||[]).concat(urls);
+    saveWork(window._workId||'',true);
+    const box=document.getElementById('e_covers');
+    if(box)box.innerHTML=coverPickGrid(window._wcovers);
+  });
+}
+function workDelCover(i){
+  if(!window._wcovers)return;
+  window._wcovers.splice(i,1);
+  saveWork(window._workId||'',true);
+  const box=document.getElementById('e_covers');
+  if(box)box.innerHTML=coverPickGrid(window._wcovers);
+}
+function workCovers(w){
+  if(!w)return [];
+  const out=(w.covers||[]).slice();
+  if(!out.length&&COVER_SET[w.title])out.push('assets/ss/covers/'+encodeURIComponent(w.title)+'.jpg');
+  return out;
+}
+/* 详情页里切换封面 */
+function songCoverAt(w,i){
+  const all=workCovers(w);
+  const box=document.getElementById('song_covers');
+  if(!box||!all.length)return;
+  box.innerHTML='<img src="'+all[i]+'" onclick="showImg(\''+all[i]+'\')">'
+    +'<div class="cov-dots">'+all.map(function(_,k){return '<i'+(k===i?' class="on"':'')+' onclick="songCoverAt(window._songW,'+k+')"></i>'}).join('')+'</div>';
+}
+/* 图片工具 */
+function photoGrid(arr){return (arr||[]).map(p=>'<img src="'+p+'">').join('')}
+/* 表单里选图：压缩 → 塞进 window._tmpPhotos → 回调保存 → 刷新预览区 */
+function addTempPhotos(inp,saveFn){
+  const list=[];
+  pickImages(inp,function(urls){
+    window._tmpPhotos=(window._tmpPhotos||[]).concat(urls);
+    if(saveFn)saveFn();
+    const box=document.getElementById('tmp_photos');
+    if(box)box.innerHTML=window._tmpPhotos.map(function(p){return '<img src="'+p+'">'}).join('');
+  });
+}
+
+function pickTemp(inp){addTempPhotos(inp,null)}
+function compressPhoto(file,cb,max){
+  const reader=new FileReader();
+  reader.onload=()=>{const img=new Image();img.onload=()=>{
+    const m=max||900;const sc=Math.min(1,m/Math.max(img.width,img.height));
+    const c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',0.68))};
+    img.src=reader.result};
+  reader.readAsDataURL(file);
+}
+function pickImages(inp,onDone,opts){
+  opts=opts||{};
+  const files=[...inp.files];if(!files.length)return;
+  let left=files.length;const out=[];
+  const max=opts.max;
+  files.forEach(function(f){compressPhoto(f,function(data){
+    out.push(data);
+    if(opts.push)opts.push(data);
+    if(--left===0){if(onDone)onDone(out)}
+  },max)});
+}
+function addPhotoTo(kind,id,inp){
+  const files=[...inp.files];if(!files.length)return;let left=files.length;
+  files.forEach(f=>compressPhoto(f,data=>{
+    if(kind==='live'){const st=fanState();const o=(st.lives||[]).find(x=>x.id===id);o.photos=(o.photos||[]).concat(data);saveFan(st);renderFan()}
+    else if(kind==='visit'||kind==='report'||kind==='med'){const h=hospStore();const arr=kind==='visit'?h.visits:kind==='report'?h.reports:h.meds;const o=arr.find(x=>x.id===id);o.photos=(o.photos||[]).concat(data);saveHosp(h);renderHospital()}
+    else if(kind==='trip'){const l=trips();const o=l.find(x=>x.id===id);o.photos=(o.photos||[]).concat(data);store.set('trips',l);renderTrip()}
+    else if(kind==='cost'){const l=store.get('costs',[]);const o=l.find(x=>x.id===id);o.photos=(o.photos||[]).concat(data);store.set('costs',l);renderHospital()}
+    else if(kind==='diary'){const l=store.get('diary',[]);const o=l.find(x=>x.id===id);o.photos=(o.photos||[]).concat(data);store.set('diary',l);go(cur,false)}
+    if(--left===0)toast('已添加');
+  }));
+}
+
+
+/* ================= 饮食 ================= */
+const SLOTS=['早餐','午餐','晚餐','加餐'];
+const foodRows=()=>store.get('frows',[{}]);
+const setFoodRows=r=>store.set('frows',r);
+const foodPhotos=()=>store.get('fphotos',[]);
+const setFoodPhotos=p=>store.set('fphotos',p);
+function renderFood(){
+  const sel=window._fd||today();
+  const rows=foodRows();
+  const photos=foodPhotos();
+  const rowHtml=rows.map(function(r,i){
+    const opts=SLOTS.map(function(t){return '<option '+(r.slot===t?'selected':'')+'>'+t+'</option>'}).join('');
+    return '<div class="row" style="margin-bottom:6px;gap:6px">'
+      +'<input class="mini fr-name" data-i="'+i+'" placeholder="食物名称" value="'+esc(r.name||'')+'" oninput="setRow('+i+',\'name\',this.value)" onchange="autoSaveFood()" onblur="autoSaveFood()" style="flex:1">'
+      +'<select class="fr-slot" data-i="'+i+'" onchange="setRow('+i+',\'slot\',this.value);autoSaveFood()" style="width:auto;padding:7px 9px;font-size:14px">'+opts+'</select>'
+      +'<button class="pbtn" onclick="addRow()" aria-label="添加一行">＋</button>'
+      +'<button class="pbtn" onclick="delRow('+i+')" '+(rows.length<=1?'disabled':'')+' aria-label="删除这一行">−</button>'
+      +'</div>';
+  }).join('');
+  const photoHtml=photos.length
+    ? '<div class="photo" style="margin-top:4px">'+photos.map(function(ph,i){return '<img src="'+ph+'" onclick="openFoodPhoto('+i+')">'}).join('')+'</div>'
+    : '';
+  $('#pg-food').innerHTML=
+    '<div class="block"><div class="row" style="justify-content:space-between"><input type="date" id="fd_date" value="'+sel+'" onchange="autoSaveFood();window._fd=this.value;loadDay(this.value);renderFood()" style="width:auto"><button class="plainbtn sm mut" onclick="renderFoodOverview()">总览</button></div></div>'
+    +'<div class="block">'
+    +rowHtml
+    +'<div class="row" style="margin-top:10px;justify-content:space-between"><span>图片</span>'
+    +'<label class="pbtn" style="cursor:pointer">＋<input type="file" accept="image/*" multiple onchange="addFoodPhotos(this)" style="display:none"></label></div>'
+    +photoHtml
+    +'</div>';
+}
+function autoSaveFood(){
+  const sel=window._fd||today();
+  const rows=foodRows();
+  const photos=foodPhotos();
+  const all=store.get('food',{})||{};
+  all[sel]=[];
+  rows.forEach(function(r){
+    const n=(r.name||'').trim();
+    if(n||photos.length)all[sel].push({id:uid('m'),text:n,slot:r.slot||'早餐'});
+    if(!n && !photos.length)return;
+  });
+  photos.forEach(function(ph){all[sel].push({id:uid('m'),text:'',slot:(rows[0]&&rows[0].slot)||'早餐',img:ph})});
+  store.set('food',all);
+}
+function setRow(i,k,v){const rows=foodRows();if(!rows[i])rows[i]={};rows[i][k]=v;setFoodRows(rows)}
+function addRow(){const rows=foodRows();rows.push({});setFoodRows(rows);renderFood();autoSaveFood()}
+function delRow(i){const rows=foodRows();if(rows.length<=1)return;rows.splice(i,1);setFoodRows(rows);renderFood();autoSaveFood()}
+function addFoodPhotos(inp){
+  const files=[...inp.files];if(!files.length)return;let left=files.length;
+  files.forEach(function(f){compressPhoto(f,function(data){const p=foodPhotos();p.push(data);setFoodPhotos(p);if(--left===0){renderFood();autoSaveFood()}})});
+}
+function openFoodPhoto(i){
+  const p=foodPhotos();
+  openSheet('<img src="'+p[i]+'" style="width:100%;border-radius:12px">'
+    +'<div class="row" style="margin-top:12px;justify-content:flex-end"><button class="pill save" onclick="delFoodPhoto('+i+')">删除</button>'
+    +'<button class="plainbtn mut" onclick="closeSheet()">关闭</button></div>');
+}
+function delFoodPhoto(i){
+  const p=foodPhotos();p.splice(i,1);setFoodPhotos(p);
+  autoSaveFood();renderFood();closeSheet();toast('已删除');
+}
+function loadDay(d){
+  const day=(store.get('food',{})[d])||[];
+  const rows=day.filter(function(m){return !m.img}).map(function(m){return {name:m.text||'',slot:m.slot||'早餐'}});
+  const photos=day.filter(function(m){return m.img}).map(function(m){return m.img});
+  setFoodRows(rows.length?rows:[{}]);
+  setFoodPhotos(photos);
+}
+function renderFoodOverview(){
+  const all=store.get('food',{});
+  const days=Object.keys(all).filter(function(d){return (all[d]||[]).some(function(m){return m.img})}).sort().reverse();
+  const rows=days.map(function(d){
+    const imgs=all[d].filter(function(m){return m.img});
+    return '<div class="muted" style="font-size:11px;margin-top:10px">'+esc(d)+'</div>'
+      +'<div class="photo">'+imgs.map(function(m){return '<img src="'+m.img+'" onclick="showImg(\''+m.img+'\')">'}).join('')+'</div>';
+  }).join('');
+  $('#pg-food').innerHTML='<div class="block"><div class="row" style="justify-content:space-between"><h2 style="margin:0">总览</h2><button class="plainbtn mut" onclick="renderFood()">返回</button></div>'
+    +(rows||'')+'</div>';
+}
+function addMealText(){const txt=$('#f_text').value.trim();if(!txt){toast('写一句');return}const all=store.get('food',{});const d=window._fd||today();(all[d]=all[d]||[]).push({id:uid('m'),text:txt,slot:$('#f_slot').value});store.set('food',all);renderFood();toast('已加')}
+function addMealPic(input){
+  const files=[...input.files];if(!files.length)return;let left=files.length;
+  const all=store.get('food',{});const d=window._fd||today();all[d]=all[d]||[];
+  const text=($('#f_text')?$('#f_text').value.trim():'');const slot=($('#f_slot')?$('#f_slot').value:'');
+  files.forEach(f=>compressPhoto(f,data=>{all[d].push({id:uid('m'),text:text,slot:slot,img:data});if(--left===0){store.set('food',all);if($('#f_text'))$('#f_text').value='';renderFood();toast('已存')}}));
+}
+
+function delMeal(d,id){const all=store.get('food',{});all[d]=(all[d]||[]).filter(m=>m.id!==id);store.set('food',all);renderFood()}
+function showImg(src){
+  window._keepFull=true;
+  $('#sheet').classList.add('full');
+  openSheet('<div class="img-view" onclick="imgBack()">'
+    +'<img src="'+src+'" alt="">'
+    +'</div>');
+}
+/* 大图返回：如果是从双笙详情/图集点开的，就回去，而不是关掉 */
+function imgBack(){
+  if(window._ssPhotoId && window._photoImgOpen){
+    window._photoImgOpen=false;
+    openSsPhoto(window._ssPhotoId,window._photoFrom);
+    return;
+  }
+  if(window._photoFrom==='album'||window._layer==='album'){openSsAlbum();return}
+  closeSheet();
+}
+
+/* ================= 体重 / 睡眠 ================= */
+function renderBody(){
+  const sel=window._wd||today();
+  const w=store.get('weight',{})||{};
+  const sleeps=store.get('sleep',{})||{};
+  const cur=w[sel]||{};
+  const sl=sleeps[sel]||{};
+  $('#pg-body').innerHTML=
+    '<div class="block"><div class="row" style="justify-content:space-between"><input type="date" id="wd_date" value="'+sel+'" onchange="window._wd=this.value;renderBody()" style="width:auto"><button class="plainbtn sm mut" onclick="renderBodyOverview()">总览</button></div></div>'
+    +'<div class="block">'
+    +'<div class="two">'
+    +'<div><label>早上（kg）</label><input class="mini" id="w_am" type="number" step="0.1" inputmode="decimal" value="'+(cur.am!=null?cur.am:'')+'" onchange="saveWeight()" onblur="saveWeight()"></div>'
+    +'<div><label>睡前（kg）</label><input class="mini" id="w_pm" type="number" step="0.1" inputmode="decimal" value="'+(cur.pm!=null?cur.pm:'')+'" onchange="saveWeight()" onblur="saveWeight()"></div>'
+    +'</div>'
+    +''
+    +'<div class="two"><div><label>入睡</label><input class="mini" id="s_bed" type="time" value="'+(sl.bed||'')+'" onchange="saveSleep()" onblur="saveSleep()"></div>'
+    +'<div><label>苏醒</label><input class="mini" id="s_wake" type="time" value="'+(sl.wake||'')+'" onchange="saveSleep()" onblur="saveSleep()"></div></div>'
+    +'</div>'
+    +'<div class="block"><h2 style="margin:0 0 6px">曲线</h2>'
+    +'<div class="legend" id="legend">'
+    +'<span class="lg on" data-k="am" style="color:var(--accent)" onclick="toggleSeries(\'am\')"><i></i>早上</span>'
+    +'<span class="lg on" data-k="pm" style="color:#5f7a5a" onclick="toggleSeries(\'pm\')"><i></i>睡前</span>'
+    +'<span class="lg on" data-k="avg" style="color:#8e5bd6" onclick="toggleSeries(\'avg\')"><i></i>平均</span>'
+    +'<span class="lg on" data-k="slp" style="color:#6f8fbf" onclick="toggleSeries(\'slp\')"><i></i>睡眠</span>'
+    +'</div>'
+    +'<div id="chartBox">'+bodyChart()+'</div></div>';
+}
+let hiddenSeries={};
+let focusSeries=null;
+function toggleSeries(k){
+  if(hiddenSeries[k]){hiddenSeries[k]=false;focusSeries=null}
+  else if(focusSeries===k){focusSeries=null}
+  else {focusSeries=k}
+  document.querySelectorAll('#legend .lg').forEach(function(el){
+    const key=el.getAttribute('data-k');
+    el.classList.toggle('on',!hiddenSeries[key]);
+    el.classList.toggle('focus',focusSeries===key);
+    el.classList.toggle('dim',!!focusSeries&&focusSeries!==key);
+  });
+  const box=document.getElementById('chartBox');
+  if(box)box.innerHTML=bodyChart();
+}
+function saveWeight(){
+  const w=store.get('weight',{})||{};
+  const sel=window._wd||today();
+  const am=document.getElementById('w_am'),pm=document.getElementById('w_pm');
+  if(!am||!pm)return;
+  const obj=Object.assign({},w[sel]||{});
+  obj.am=am.value===''?null:+am.value;
+  obj.pm=pm.value===''?null:+pm.value;
+  if(obj.am==null&&obj.pm==null)delete w[sel];else w[sel]=obj;
+  store.set('weight',w);
+}
+function saveSleep(){
+  const d=store.get('sleep',{})||{};
+  const sel=window._wd||today();
+  const bed=document.getElementById('s_bed'),wake=document.getElementById('s_wake');
+  if(!bed||!wake)return;
+  if(!bed.value&&!wake.value)delete d[sel];else d[sel]={bed:bed.value,wake:wake.value};
+  store.set('sleep',d);
+}
+function sleepHours(sl){
+  if(!sl||!sl.bed||!sl.wake)return null;
+  const t1=sl.bed.split(':').map(Number),t2=sl.wake.split(':').map(Number);
+  let mins=(t2[0]*60+t2[1])-(t1[0]*60+t1[1]);
+  if(mins<0)mins+=1440;
+  return Math.round(mins/6)/10;
+}
+function bodyChart(){
+  const w=store.get('weight',{})||{};
+  const sleeps=store.get('sleep',{})||{};
+  const days=Array.from(new Set([...Object.keys(w),...Object.keys(sleeps)])).sort().slice(-30);
+  if(!days.length)return '';
+  const pts=days.map(function(d){
+    const v=w[d]||{};
+    const vals=[v.am,v.pm].filter(function(x){return x!=null});
+    const avg=vals.length?vals.reduce(function(a,b){return a+b},0)/vals.length:null;
+    return {d:d,am:v.am,pm:v.pm,avg:avg,slp:sleepHours(sleeps[d])};
+  });
+  const W=430,H=180,padL=34,padR=34,padT=14,padB=22;
+  const wv=[];pts.forEach(function(p){[p.am,p.pm,p.avg].forEach(function(x){if(x!=null)wv.push(x)})});
+  const sv=pts.map(function(p){return p.slp}).filter(function(x){return x!=null});
+  if(!wv.length&&!sv.length)return '';
+  let wmin=wv.length?Math.min.apply(null,wv):0,wmax=wv.length?Math.max.apply(null,wv):1;
+  if(wmax-wmin<1){wmin-=0.5;wmax+=0.5}
+  const pad=(wmax-wmin)*0.12; wmin-=pad; wmax+=pad;
+  const smax=sv.length?Math.max.apply(null,sv):1;
+  const x=function(i){return padL+(W-padL-padR)*(pts.length>1?i/(pts.length-1):0.5)};
+  const yw=function(v){return padT+(H-padT-padB)*(1-(v-wmin)/(wmax-wmin))};
+  const ys=function(v){return padT+(H-padT-padB)*(1-v/Math.max(smax,1))};
+
+  // 主曲线 = 早上；次要 = 睡前、平均、睡眠
+  function poly(key,fn,color,dash,weight){
+    if(hiddenSeries[key])return '';
+    const s2=pts.map(function(p,i){return p[key]==null?null:(x(i).toFixed(1)+','+fn(p[key]).toFixed(1))}).filter(Boolean).join(' ');
+    if(!s2)return '';
+    const focus=!focusSeries||focusSeries===key;
+    const op=focus?'1':'0.16';
+    let sw=focusSeries===key?3.2:(weight||1.6);
+    let r=focusSeries===key?3.6:2.2;
+    let out='<g opacity="'+op+'">'
+      +'<polyline points="'+s2+'" fill="none" stroke="'+color+'" stroke-width="'+sw+'" stroke-linecap="round" stroke-linejoin="round"'+(dash?' stroke-dasharray="5 4"':'')+'/>';
+    pts.forEach(function(p,i){
+      if(p[key]==null)return;
+      out+='<circle cx="'+x(i).toFixed(1)+'" cy="'+fn(p[key]).toFixed(1)+'" r="'+r+'" fill="'+color+'"/>';
+    });
+    return out+'</g>';
+  }
+
+  // 网格
+  let grid='';
+  const steps=3;
+  for(let k=0;k<=steps;k++){
+    const v=wmin+(wmax-wmin)*k/steps;
+    const yy=yw(v);
+    grid+='<line x1="'+padL+'" y1="'+yy.toFixed(1)+'" x2="'+(W-padR)+'" y2="'+yy.toFixed(1)+'" stroke="var(--line-soft)" stroke-width="1"/>';
+    grid+='<text x="'+(padL-6)+'" y="'+(yy+3.5).toFixed(1)+'" font-size="9" fill="var(--muted)" text-anchor="end">'+v.toFixed(1)+'</text>';
+  }
+
+  let g='<svg class="chart" viewBox="0 0 '+W+' '+H+'" preserveAspectRatio="none">'
+    +grid
+    +poly('slp',ys,'#6f8fbf',true,1.4)
+    +poly('avg',yw,'#8e5bd6',false,1.5)
+    +poly('pm',yw,'#5f7a5a',false,1.7)
+    +poly('am',yw,'var(--accent)',false,2.6)
+    +'<text x="'+(W-padR+6)+'" y="'+(padT+8)+'" font-size="9" fill="var(--muted)">'+Math.max(smax,1)+'h</text>'
+    +'<text x="'+padL+'" y="'+(H-6)+'" font-size="9.5" fill="var(--muted)">'+pts[0].d.slice(5)+'</text>'
+    +'<text x="'+(W-padR)+'" y="'+(H-6)+'" font-size="9.5" fill="var(--muted)" text-anchor="end">'+pts[pts.length-1].d.slice(5)+'</text>'
+    +'</svg>';
+  return g;
+}
+function renderBodyOverview(){
+  const w=store.get('weight',{})||{};
+  const sleeps=store.get('sleep',{})||{};
+  const days=Array.from(new Set([...Object.keys(w),...Object.keys(sleeps)])).sort().reverse();
+  const rows=days.map(function(d){
+    const v=w[d]||{};
+    const vals=[v.am,v.pm].filter(function(x){return x!=null});
+    const avg=vals.length?(vals.reduce(function(a,b){return a+b},0)/vals.length).toFixed(1):'—';
+    const h=sleepHours(sleeps[d]);
+    return '<div class="line"><div class="row" style="justify-content:space-between"><span style="flex:1">'+avg+' kg</span><span style="flex:1;text-align:center">'+(h!=null?h+'h':'—')+'</span><span class="muted" style="flex:1;text-align:right">'+esc(d)+'</span></div></div>';
+  }).join('');
+  $('#pg-body').innerHTML='<div class="pagebar"><button class="plainbtn sm" onclick="renderBody()">‹ 返回</button><b>总览</b><span style="width:56px"></span></div>'
+    +'<div class="block">'
+    +(rows||'')+'</div>';
+}
+/* ================= 医院 ================= */
+const hospStore=()=>store.get('hosp',{visits:[],body:''});
+function saveHosp(h){store.set('hosp',h)}
+
+function renderHospital(){
+  const h=hospStore();
+  const visits=(h.visits||[]).slice().sort(function(a,b){return (b.date||'').localeCompare((a.date||''))});
+  const qa=store.get('qa',[]);
+  let list='';
+  for(let k=0;k<visits.length;k++){
+    const v=visits[k];
+    list+='<div class="line"><div class="row" style="justify-content:space-between;gap:8px"><b style="flex:1;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" onclick="openVisit(\''+v.id+'\')">'+esc(v.reason||v.hospital||'（未填原因）')+'</b><span class="muted" style="white-space:nowrap">'+esc(v.date||'')+'</span><button class="plainbtn mut" onclick="delVisit(\''+v.id+'\')">删除</button></div></div>';
+  }
+  $('#pg-hospital').innerHTML=
+    costBlockHtml()
+    +'<div class="block"><h2 style="margin:0">身体状况</h2>'
+    +'<textarea id="h_body" placeholder="" style="margin-top:8px;min-height:90px" onchange="saveBodyNote(this.value)" onblur="saveBodyNote(this.value)">'+esc(h.body||'')+'</textarea></div>'
+    +'<div class="block"><div class="row" style="justify-content:space-between"><h2 style="margin:0">就诊 <span class="muted">'+visits.length+'</span></h2><button class="pill" onclick="newVisit()">＋</button></div>'
+    +'<div id="visitList" style="max-height:420px;overflow-y:auto;-webkit-overflow-scrolling:touch">'+(list||'')+'</div></div>'
+    +'<div class="block"><div class="row" style="justify-content:space-between"><h2 style="margin:0">想问医生</h2><button class="pill" onclick="addQA()">＋</button></div>'
+    +qaRows(qa)+'</div>';
+}
+function saveBodyNote(v){
+  const h=hospStore();h.body=v;saveHosp(h);
+}
+function newVisit(){
+  const h=hospStore();h.visits=h.visits||[];
+  const v={id:uid('v'),date:today(),time:'',hospital:'',dept:'',reason:'',result:'',photos:[]};
+  h.visits.push(v);saveHosp(h);
+  renderHospital();
+  openVisit(v.id);
+}
+function openVisit(id){
+  const h=hospStore();
+  const v=(h.visits||[]).find(function(x){return x.id===id});
+  if(!v){toast('没有这条');return}
+  window._visitId=id;
+  window._tmpPhotos=(v.photos||[]).slice();
+  let ph='';
+  for(let k=0;k<(v.photos||[]).length;k++){ph+='<img src="'+v.photos[k]+'">'}
+  openSheet('<div class="row" style="justify-content:space-between"><h3 style="margin:0">就诊</h3><button class="plainbtn mut" onclick="closeSheet()">关闭</button></div>'
+    +'<div class="two" style="margin-top:8px"><div><label>日期</label><input id="v_date" type="date" value="'+esc(v.date||'')+'"></div>'
+    +'<div><label>时间</label><input id="v_time" type="time" value="'+esc(v.time||'')+'"></div></div>'
+    +'<div class="two"><div><label>医院</label><input id="v_hospital" value="'+esc(v.hospital||'')+'"></div>'
+    +'<div><label>科室</label><input id="v_dept" value="'+esc(v.dept||'')+'"></div></div>'
+    +'<label>原因</label><textarea id="v_reason" style="min-height:56px">'+esc(v.reason||'')+'</textarea>'
+    +'<label>结论</label><textarea id="v_result" style="min-height:56px">'+esc(v.result||'')+'</textarea>'
+    +'<label>图片</label><div class="photo" id="tmp_photos">'+ph+'</div>'
+    +'<label class="pill" style="justify-content:center;margin-top:6px">添加图片<input type="file" accept="image/*" multiple onchange="pickTempVisit(this)" style="display:none"></label>'
+    +'');
+  ['v_date','v_time','v_hospital','v_dept','v_reason','v_result'].forEach(function(k){
+    let el=document.getElementById(k);
+    if(el){el.onchange=function(){saveVisitNow()};el.onblur=function(){saveVisitNow()}}
+  });
+}
+function pickTempVisit(inp){addTempPhotos(inp,saveVisitNow)}
+function saveVisitNow(){
+  const id=window._visitId;if(!id)return;
+  const h=hospStore();
+  const v=(h.visits||[]).find(function(x){return x.id===id});if(!v)return;
+  v.date=$('#v_date').value;v.time=$('#v_time').value;
+  v.hospital=$('#v_hospital').value.trim();v.dept=$('#v_dept').value.trim();
+  v.reason=$('#v_reason').value.trim();v.result=$('#v_result').value.trim();
+  v.photos=(window._tmpPhotos||[]).slice();
+  saveHosp(h);
+  if(cur==='hospital')renderHospital();
+}
+function delVisit(id){
+  if(!confirm('删除这条就诊？'))return;
+  const h=hospStore();h.visits=(h.visits||[]).filter(function(x){return x.id!==id});saveHosp(h);
+  closeSheet();renderHospital();
+}
+function addQ(id){const q=prompt('问医生什么？');if(!q)return;const h=hospStore();const v=(h.visits||[]).find(function(x){return x.id===id});(v.questions=v.questions||[]).push({text:q,done:false});saveHosp(h);renderHospital()}
+function addQA(){const q=prompt('问医生什么？');if(!q)return;const l=store.get('qa',[]);l.push({id:uid('q'),text:q});store.set('qa',l);renderHospital()}
+function toggleQ(id,i,v){const h=hospStore();const x=(h.visits||[]).find(function(y){return y.id===id});x.questions[i].done=v;saveHosp(h)}
+
+function qaRows(qa){
+  const row=function(q){return '<div class="line"><div class="row" style="justify-content:space-between"><span>'+esc(q.text)+'</span><button class="plainbtn mut" onclick="store.set(\'qa\',store.get(\'qa\',[]).filter(function(x){return x.id!==\''+q.id+'\'}));renderHospital()">删</button></div></div>'};
+  return qa.map(row).join('')||'';
+}
+
+/* 花费 */
+function costBlockHtml(){
+  const costs=(store.get('costs',[])||[]).slice();
+  const totalPay=costs.reduce(function(n,c){return n+(Number(c.pay)||0)},0);
+  const totalIns=costs.reduce(function(n,c){return n+(Number(c.ins)||0)},0);
+  const sel=window._cd||today();
+  const day=costs.filter(function(c){return (c.date||'')===sel}).sort(function(a,b){return (b.pay||0)-(a.pay||0)});
+  let list='';
+  for(let k=0;k<day.length;k++){
+    const c=day[k];
+    list+='<div class="line" style="cursor:pointer" onclick="editCost(\''+c.id+'\')"><div class="row" style="justify-content:space-between">'
+      +'<span style="flex:1">'+esc(c.item||'（未填项目）')+'</span>'
+      +'<span class="muted" style="flex:1;text-align:right">¥'+(Number(c.pay)||0).toFixed(2)+' · 报销 ¥'+(Number(c.ins)||0).toFixed(2)+'</span>'
+      +'<button class="muted" style="border:0;background:none;margin-left:8px" onclick="event.stopPropagation();delCost(\''+c.id+'\')">删除</button></div></div>';
+  }
+  return '<div class="block"><div class="row" style="justify-content:space-between"><h2 style="margin:0">花费</h2><button class="pill" onclick="addCost()">＋</button></div>'
+    +'<div class="row" style="justify-content:space-around;text-align:center;margin-top:6px"><div><div class="big">¥'+totalPay.toFixed(2)+'</div><div class="muted">实付合计</div></div><div><div class="big">¥'+totalIns.toFixed(2)+'</div><div class="muted">医保报销合计</div></div></div>'
+    +'<input type="date" id="cd_date" value="'+sel+'" onchange="window._cd=this.value;renderHospital()" style="width:auto;margin-top:10px">'
+    +list+'</div>';
+}
+function addCost(){
+  const l=store.get('costs',[])||[];
+  const c={id:uid('c'),date:window._cd||today(),item:'',pay:0,ins:0,photos:[]};
+  l.push(c);store.set('costs',l);
+  renderHospital();
+  editCost(c.id);
+}
+function editCost(id){
+  const l=store.get('costs',[])||[];
+  const c=l.find(function(x){return x.id===id});
+  if(!c){toast('没有这条');return}
+  window._costId=id;window._tmpPhotos=(c.photos||[]).slice();
+  let ph=(c.photos||[]).map(function(p){return '<img src="'+p+'">'}).join('');
+  openSheet('<div class="row" style="justify-content:space-between"><h3 style="margin:0">花费</h3><button class="plainbtn mut" onclick="closeSheet()">关闭</button></div>'
+    +'<div class="two" style="margin-top:8px"><div><label>日期</label><input id="c_date" type="date" value="'+esc(c.date||today())+'"></div>'
+    +'<div><label>项目</label><input id="c_item" value="'+esc(c.item||'')+'"></div></div>'
+    +'<div class="two"><div><label>自付</label><input id="c_pay" type="number" step="0.01" inputmode="decimal" value="'+(c.pay!=null?c.pay:'')+'"></div>'
+    +'<div><label>报销</label><input id="c_ins" type="number" step="0.01" inputmode="decimal" value="'+(c.ins!=null?c.ins:'')+'"></div></div>'
+    +'<label>图片</label><div class="photo" id="tmp_photos">'+ph+'</div>'
+    +'<label class="pill" style="justify-content:center;margin-top:6px">添加图片<input type="file" accept="image/*" multiple onchange="pickTempCost(this)" style="display:none"></label>');
+  ['c_date','c_item','c_pay','c_ins'].forEach(function(k){
+    let el=document.getElementById(k);
+    if(el){el.onchange=function(){saveCostNow()};el.onblur=function(){saveCostNow()}}
+  });
+}
+function pickTempCost(inp){addTempPhotos(inp,saveCostNow)}
+function saveCostNow(){
+  const id=window._costId;if(!id)return;
+  const l=store.get('costs',[])||[];
+  const c=l.find(function(x){return x.id===id});if(!c)return;
+  c.date=$('#c_date').value;c.item=$('#c_item').value.trim();
+  c.pay=$('#c_pay').value===''?0:parseFloat($('#c_pay').value);
+  c.ins=$('#c_ins').value===''?0:parseFloat($('#c_ins').value);
+  c.photos=(window._tmpPhotos||[]).slice();
+  store.set('costs',l);
+  window._cd=c.date;
+  if(cur==='hospital')renderHospital();
+}
+function delCost(id){
+  if(!confirm('删除这条花费？'))return;
+  store.set('costs',(store.get('costs',[])||[]).filter(function(x){return x.id!==id}));
+  closeSheet();renderHospital();
+}
+
+/* ================= 旅行 ================= */
+const PROVINCES = ['北京','天津','河北','山西','内蒙古','辽宁','吉林','黑龙江','上海','江苏','浙江','安徽','福建','江西','山东','河南','湖北','湖南','广东','广西','海南','重庆','四川','贵州','云南','西藏','陕西','甘肃','青海','宁夏','新疆','台湾','香港','澳门'];
+const trips=()=>store.get('trips',[]);
+const saveTrips=l=>store.set('trips',l);
+const marks=()=>store.get('tripMarks',{});
+
+function renderTrip(){
+  const list=trips().slice().sort(function(a,b){return (b.start||'').localeCompare(a.start||'')});
+  $('#pg-trip').innerHTML=
+    '<div class="block"><div class="row" style="justify-content:space-between"><h2 style="margin:0 0 6px">去过的地方</h2><button class="plainbtn sm mut" onclick="openBigMap()">放大</button></div><div id="cnmap">'+chinaMapSvg()+'</div>'
+    +'<div class="muted" style="font-size:11px;margin-top:6px">灰色未去过 · 红色去过 · 紫色下次</div></div>'
+    +'<div class="block"><div class="row" style="justify-content:space-between"><h2 style="margin:0">总览 <span class="muted">'+list.length+'</span></h2><button class="pill" onclick="newTrip()">＋</button></div>'
+    +list.map(function(t){
+        const score=(t.score!=null?t.score+'分':'—');
+        const pv=provinceOf(t);
+        return '<div class="line"><div class="row" style="justify-content:space-between;gap:8px">'
+          +'<b data-id="'+t.id+'" data-pv="'+esc(pv)+'" style="flex:1;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" onclick="openProvince(this.dataset.pv,this.dataset.id)">'+esc(t.province||'')+(t.city?' · '+esc(t.city):'')+'</b>'
+          +'<span class="muted" style="white-space:nowrap">'+esc(t.start||'')+(t.end?' ~ '+esc(t.end):'')+'</span>'
+          +'<span class="muted" style="white-space:nowrap">'+score+'</span></div></div>';
+      }).join('')
+    +'</div>';
+}
+
+function provShort(name){
+  return String(name||'').replace('维吾尔自治区','').replace('壮族自治区','').replace('回族自治区','')
+    .replace('特别行政区','').replace('自治区','').replace('省','').replace('市','');
+}
+function provinceOf(t){
+  const p=t.province||'';const c=(t.city||'');
+  if(p)return p;
+  for(let k=0;k<PROVINCES.length;k++){if(c.indexOf(PROVINCES[k])>=0)return PROVINCES[k]}
+  return '';
+}
+function chinaMapSvg(){
+  const data=window.CHINA_PROV;
+  if(!data||!data.features||!data.features.length)return '<div class="muted" style="padding:20px 0;text-align:center">地图数据未加载（请用 tools 里的启动脚本打开）</div>';
+  const visited={},plan={};
+  const td=today();
+  trips().forEach(function(t){
+    const pv=provinceOf(t);if(!pv)return;
+    const isFuture=!!(t.start&&t.start>td)||!!t.plan;
+    if(isFuture)plan[pv]=true;else visited[pv]=true;
+  });
+  let minx=1e9,miny=1e9,maxx=-1e9,maxy=-1e9;
+  for(let a=0;a<data.features.length;a++){
+    const mps=data.features[a].c;
+    for(let b=0;b<mps.length;b++){
+      const rings=mps[b];
+      for(let c=0;c<rings.length;c++){
+        const ring=rings[c];
+        for(let e=0;e<ring.length;e++){
+          const pt=ring[e];
+          if(pt[0]<minx)minx=pt[0];if(pt[0]>maxx)maxx=pt[0];
+          if(pt[1]<miny)miny=pt[1];if(pt[1]>maxy)maxy=pt[1];
+        }
+      }
+    }
+  }
+  const W=340,H=280,pad=6;
+  function sx(x){return pad+(W-2*pad)*(x-minx)/(maxx-minx)}
+  function sy(y){return pad+(H-2*pad)*(maxy-y)/(maxy-miny)}
+  let paths='';
+  for(let a=0;a<data.features.length;a++){
+    const f=data.features[a];
+    const short=provShort(f.n);
+    let cls='';
+    if(plan[short])cls='plan';else if(visited[short])cls='visited';
+    let d='';
+    for(let b=0;b<f.c.length;b++){
+      const rings=f.c[b];
+      for(let c=0;c<rings.length;c++){
+        const ring=rings[c];
+        if(ring.length<3)continue;
+        d+='M';
+        for(let e=0;e<ring.length;e++){
+          d+=(e?'L':'')+sx(ring[e][0]).toFixed(1)+','+sy(ring[e][1]).toFixed(1);
+        }
+        d+='Z';
+      }
+    }
+    paths+='<path class="prov '+cls+'" data-p="'+esc(short)+'" d="'+d+'"></path>';
+  }
+  return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" style="display:block;background:transparent;touch-action:manipulation" onclick="mapClick(event)">'+paths+'</svg>';
+}
+
+function openBigMap(){
+  window._keepFull=true;
+  $('#sheet').classList.add('full');
+  openSheet('<div class="row" style="justify-content:space-between"><b style="font-size:16px">去过的地方</b><button class="plainbtn mut" onclick="closeSheet()">关闭</button></div>'
+    +'<div style="margin-top:10px;height:calc(100dvh - 120px);display:flex;align-items:center;justify-content:center">'+chinaMapSvg()+'</div>'
+    +'<div class="muted" style="font-size:11px;text-align:center;margin-top:6px">灰色未去过 · 红色去过 · 紫色下次</div>');
+}
+function mapClick(e){
+  const el=e.target.closest('path.prov');if(!el)return;
+  const pv=el.getAttribute('data-p');
+  const l=trips().filter(function(t){return provinceOf(t)===pv}).sort(function(a,b){return (b.start||'').localeCompare(a.start||'')});
+  if(!l.length){toast(pv+' 还没有记录');return}
+  openProvince(pv,l[0].id);
+}
+function openProvince(pv,focusId){
+  let l=trips().filter(function(t){return provinceOf(t)===pv}).sort(function(a,b){return (b.start||'').localeCompare(a.start||'')});
+  let t=l.find(function(x){return x.id===focusId})||l[0];
+  if(focusId==='__new__'||!t){
+    t={id:'',province:pv||'',city:'',start:today(),end:today(),itinerary:'',food:'',transport:'',tickets:'',notes:'',photos:[],score:null,idea:'',comments:[]};
+    window._tripDraftMode=true;
+    l=[t];
+  }else{
+    window._tripDraftMode=false;
+  }
+  window._prov=pv;window._tripId=t.id;
+  window._keepFull=true;
+  $('#sheet').classList.add('full');
+  openSheet('<div class="row" style="justify-content:space-between"><b id="tp_head" style="font-size:16px">'+esc(pv)+(t.city?' · '+esc(t.city):'')+'</b><button class="plainbtn mut" onclick="closeSheet()">关闭</button></div>'
+    +'<div class="muted" id="tp_head2" style="margin-top:4px">'+esc(t.start||'')+(t.end?' ~ '+esc(t.end):'')+'</div>'
+    +(l.length>1?'<div class="row" style="margin-top:6px">'+l.map(function(x){return '<span class="pill'+(x.id===t.id?' on':'')+'" onclick="openProvince(\''+pv+'\',\''+x.id+'\')">'+esc(x.start||'')+'</span>'}).join('')+'</div>':'')
+    +'<div class="row" style="gap:6px;margin-top:10px">'
+    +'<span class="pill on" onclick="tripTab(this,\'plan\')">出行计划</span>'
+    +'<span class="pill" onclick="tripTab(this,\'pack\')">随身物品</span>'
+    +'<span class="pill" onclick="tripTab(this,\'ticket\')">预约购票</span>'
+    +'<span class="pill" onclick="tripTab(this,\'score\')">评分总结</span></div>'
+    +'<div id="tt-plan">'+tripPlanHtml(t)+'</div>'
+    +'<div id="tt-pack" class="hidden">'+tripPackHtml(t.id)+'</div>'
+    +'<div id="tt-ticket" class="hidden">'+tripTicketHtml(t.id,t)+'</div>'
+    +'<div id="tt-score" class="hidden">'+tripScoreHtml(t)+'</div>');
+}
+function ensureTrip(){
+  let l=trips();
+  let t=l.find(function(x){return x.id===window._tripId});
+  if(t)return t;
+  // 草稿还没有落地：只有在填了省份/城市时才创建
+  const pvEl=document.getElementById('tp_prov'),ctEl=document.getElementById('tp_city');
+  const pv=pvEl?pvEl.value:(window._prov||'');
+  const ct=ctEl?ctEl.value.trim():'';
+  if(!pv&&!ct)return null;
+  t={id:uid('t'),province:pv,city:ct,start:today(),end:today(),itinerary:'',food:'',transport:'',tickets:'',notes:'',photos:[],score:null,idea:'',comments:[]};
+  l.push(t);saveTrips(l);
+  window._tripId=t.id;window._tripDraftMode=false;
+  return t;
+}
+function saveTripMeta(){
+  let l=trips();
+  let t=l.find(function(x){return x.id===window._tripId});
+  const pvEl=document.getElementById('tp_prov'),ctEl=document.getElementById('tp_city');
+  const pvV=pvEl?pvEl.value:'',ctV=ctEl?ctEl.value.trim():'';
+  if(!t){
+    if(!pvV&&!ctV)return;               // 省市都没填，先不建
+    t={id:uid('t'),province:pvV,city:ctV,start:today(),end:today(),itinerary:'',food:'',transport:'',tickets:'',notes:'',photos:[],score:null,idea:'',comments:[]};
+    l.push(t);saveTrips(l);
+    window._tripId=t.id;window._tripDraftMode=false;
+  }
+  const pv=document.getElementById('tp_prov'),ct=document.getElementById('tp_city'),
+        st=document.getElementById('tp_start'),en=document.getElementById('tp_end');
+  if(pv&&pv.value)t.province=pv.value;
+  if(ct)t.city=ct.value.trim();
+  if(st&&st.value)t.start=st.value;
+  if(en&&en.value)t.end=en.value;
+  saveTrips(l);
+  if(t.province)window._prov=t.province;
+  // 顶部标题即时更新
+  const h1=document.getElementById('tp_head'),h2=document.getElementById('tp_head2');
+  if(h1)h1.textContent=(t.province||'')+(t.city?' · '+t.city:'');
+  if(h2)h2.textContent=(t.start||'')+(t.end?' ~ '+t.end:'');
+  if(cur==='trip')renderTrip();
+}
+function tripTab(el,k){
+  document.querySelectorAll('#panel .row .pill').forEach(function(p){p.classList.remove('on')});
+  el.classList.add('on');
+  ['plan','pack','ticket','score'].forEach(function(x){const d=document.getElementById('tt-'+x);if(d)d.classList.toggle('hidden',x!==k)});
+}
+function tripPlanHtml(t){
+  const f=function(id,label,val,h){
+    return '<label style="margin-top:10px">'+label+'</label><textarea id="'+id+'" style="min-height:'+(h||60)+'px;white-space:pre-wrap" onchange="savePlanField(\''+id+'\')" onblur="savePlanField(\''+id+'\')">'+esc(val||'')+'</textarea>';
+  };
+  const provOpts=['<option value="">省份</option>'].concat(PROVINCES.map(function(x){return '<option '+(t.province===x?'selected':'')+'>'+x+'</option>'})).join('');
+  return '<div class="two" style="margin-top:10px"><div><label>省份</label><select id="tp_prov" onchange="saveTripMeta()">'+provOpts+'</select></div>'
+    +'<div><label>城市</label><input id="tp_city" value="'+esc(t.city||'')+'" onchange="saveTripMeta()" onblur="saveTripMeta()"></div></div>'
+    +'<div class="two"><div><label>开始</label><input id="tp_start" type="date" value="'+esc(t.start||'')+'" onchange="saveTripMeta()"></div>'
+    +'<div><label>结束</label><input id="tp_end" type="date" value="'+esc(t.end||'')+'" onchange="saveTripMeta()"></div></div>'
+    +'<div style="white-space:pre-wrap">'
+    +f('tp_itin','行程安排',t.itinerary,90)
+    +f('tp_food','饮食',t.food,60)
+    +f('tp_tr','交通住宿',t.transport,60)
+    +f('tp_notes','备注',t.notes,50)
+    +'</div>'
+    +'<label style="margin-top:10px">图片</label><div class="photo" id="tmp_photos">'+(t.photos||[]).map(function(p){return '<img src="'+p+'">'}).join('')+'</div>'
+    +'<label class="pill" style="justify-content:center;margin-top:6px">添加图片<input type="file" accept="image/*" multiple onchange="tripPlanAddPhotos(this)" style="display:none"></label>'
+    +'<div class="row" style="margin-top:16px"><button class="muted" style="border:0;background:none;font-size:13px;color:var(--danger)" onclick="delTripConfirm(\''+t.id+'\')">删除这次行程</button></div>';
+}
+function savePlanField(id){
+  const el=document.getElementById(id);if(!el)return;
+  const t=ensureTrip();if(!t)return;
+  const l=trips();
+  if(id==='tp_itin')t.itinerary=el.value;
+  if(id==='tp_food')t.food=el.value;
+  if(id==='tp_tr')t.transport=el.value;
+  if(id==='tp_notes')t.notes=el.value;
+  saveTrips(l);
+  if(cur==='trip')renderTrip();
+}
+function tripPlanAddPhotos(inp){
+  const files=[...inp.files];if(!files.length)return;let left=files.length;
+  const l=trips();const t=l.find(function(x){return x.id===window._tripId});if(!t)return;
+  t.photos=t.photos||[];
+  files.forEach(function(f){compressPhoto(f,function(data){t.photos.push(data);if(--left===0){saveTrips(l);openProvince(window._prov,window._tripId)}})});
+}
+const PACK_DEFAULT=[
+  {t:'证件',items:['身份证','学生证']},
+  {t:'电子产品',items:['手机','充电宝','耳机','相机','数据线']},
+  {t:'卫生',items:['纸巾','衣物','洗护']},
+  {t:'其他',items:['药物','雨伞','U形枕','垃圾袋','暖宝宝']}
+];
+function packOf(id){
+  const all=store.get('packLists',{})||{};
+  return all[id]||JSON.parse(JSON.stringify(PACK_DEFAULT));
+}
+function savePackOf(id,v){const all=store.get('packLists',{})||{};all[id]=v;store.set('packLists',all)}
+function tripPackHtml(id){
+  const pk=packOf(id);const m=marks()[id]||{};
+  let h='<div style="margin-top:10px">';
+  pk.forEach(function(g,gi){
+    h+='<div class="muted" style="font-size:12px;margin-top:8px">'+(g.t==='自己加的'?'额外物品':esc(g.t))+'</div>';
+    g.items.forEach(function(it,ii){
+      const key='pack#'+gi+'#'+ii;
+      const extra=(g.t==='额外物品');
+      h+='<label class="row" style="gap:8px;padding:4px 0"><input type="checkbox" '+(m[key]?'checked':'')+' onchange="tripCheck(\''+id+'\',\''+key+'\',this.checked)" style="width:18px;height:18px;accent-color:var(--accent)"><span style="flex:1">'+esc(it)+'</span>'
+        +(extra?'<button class="plainbtn xs mut" onclick="delPackItem(\''+id+'\','+gi+','+ii+')">删除</button>':'')+'</label>';
+    });
+  });
+  h+='</div><div class="row" style="margin-top:8px"><input id="pack_new" placeholder="添加额外物品" style="flex:1"><button class="pill" onclick="addPackItem(\''+id+'\')">添加</button></div>';
+  return h;
+}
+function tripCheck(id,key,v){const all=marks();all[id]=all[id]||{};all[id][key]=v;store.set('tripMarks',all)}
+function refreshPack(id){
+  const box=document.getElementById('tt-pack');
+  if(box)box.innerHTML=tripPackHtml(id);
+}
+function addPackItem(id){
+  const inp=document.getElementById('pack_new');const txt=inp?(inp.value||'').trim():'';
+  if(!txt)return;
+  const pk=packOf(id);
+  let extra=null;
+  for(let i=0;i<pk.length;i++){if(pk[i].t==='额外物品'){extra=pk[i];break}}
+  if(!extra){pk.push({t:'额外物品',items:[]});extra=pk[pk.length-1]}
+  extra.items.push(txt);
+  savePackOf(id,pk);
+  if(inp)inp.value='';
+  refreshPack(id);
+}
+function delPackItem(id,gi,ii){
+  const pk=packOf(id);
+  if(!pk[gi])return;
+  pk[gi].items.splice(ii,1);
+  if(pk[gi].t==='额外物品'&&!pk[gi].items.length)pk.splice(gi,1);
+  savePackOf(id,pk);
+  refreshPack(id);
+}
+function tripTicketHtml(id,t){
+  const m=marks()[id]||{};
+  const lines=String(t.tickets||'').split('\n').map(function(x){return x.trim()}).filter(Boolean);
+  return '<div id="tt-ticket-list" style="margin-top:10px">'+lines.map(function(x,i){
+    const key='ticket#'+i;
+    return '<label class="row" style="gap:8px;padding:4px 0"><input type="checkbox" '+(m[key]?'checked':'')+' onchange="tripCheck(\''+id+'\',\''+key+'\',this.checked)" style="width:18px;height:18px;accent-color:var(--accent)"><span style="flex:1">'+esc(x)+'</span>'
+      +'<button class="plainbtn xs mut" onclick="delTicketItem(\''+id+'\','+i+')">删除</button></label>';
+  }).join('')+'</div>'
+  +'<div class="row" style="margin-top:8px"><input id="ticket_new" placeholder="添加预约购票" style="flex:1"><button class="pill" onclick="addTicketItem(\''+id+'\')">添加</button></div>';
+}
+function ticketLines(t){return String(t.tickets||'').split('\n').map(function(x){return x.trim()}).filter(Boolean)}
+function saveTickets(id,lines){
+  const l=trips();const t=l.find(function(x){return x.id===id});if(!t)return;
+  t.tickets=lines.join('\n');saveTrips(l);
+}
+function refreshTicket(id){
+  const t=trips().find(function(x){return x.id===id});if(!t)return;
+  const box=document.getElementById('tt-ticket');
+  if(box)box.innerHTML=tripTicketHtml(id,t);
+}
+function addTicketItem(id){
+  const inp=document.getElementById('ticket_new');const txt=inp?(inp.value||'').trim():'';
+  if(!txt)return;
+  const t=trips().find(function(x){return x.id===id});if(!t)return;
+  const lines=ticketLines(t);lines.push(txt);saveTickets(id,lines);
+  refreshTicket(id);
+  if(cur==='trip')renderTrip();
+}
+function delTicketItem(id,i){
+  const t=trips().find(function(x){return x.id===id});if(!t)return;
+  const lines=ticketLines(t);lines.splice(i,1);saveTickets(id,lines);
+  refreshTicket(id);
+  if(cur==='trip')renderTrip();
+}
+function tripScoreHtml(t){
+  return '<div style="margin-top:10px"><label>满意度（0-100）</label><input id="sc_score" type="number" min="0" max="100" value="'+(t.score!=null?t.score:'')+'" onchange="saveScore()">'
+    +'<label>idea</label><textarea id="sc_idea" onchange="saveScore()">'+esc(t.idea||'')+'</textarea>'
+    +'<label>图片</label><div class="photo" id="tmp_photos">'+(t.photos||[]).map(function(p){return '<img src="'+p+'">'}).join('')+'</div>'
+    +'<label class="pill" style="justify-content:center;margin-top:6px">添加图片<input type="file" accept="image/*" multiple onchange="pickTempThenSave()" style="display:none"></label></div>';
+}
+function saveScore(){
+  const l=trips();const t=l.find(function(x){return x.id===window._tripId});if(!t)return;
+  const s=document.getElementById('sc_score');const i=document.getElementById('sc_idea');
+  if(s)t.score=(s.value===''?null:+s.value);
+  if(i)t.idea=i.value.trim();
+  saveTrips(l);
+}
+function pickTempThenSave(){
+  const inp=document.querySelector('#panel input[type=file]');
+  const files=inp&&inp.files?[...inp.files]:[];
+  if(!files.length)return;
+  let left=files.length;
+  const l=trips();const t=l.find(function(x){return x.id===window._tripId});if(!t)return;
+  t.photos=t.photos||[];
+  files.forEach(function(f){compressPhoto(f,function(data){t.photos.push(data);if(--left===0){saveTrips(l);openProvince(window._prov,window._tripId)}})});
+}
+
+function newTrip(){
+  // 只有填了省份或城市才算创建，空表单关掉不会留下脏数据
+  window._tripDraftMode=true;
+  window._tripId='';
+  window._prov='';
+  window._keepFull=true;
+  $('#sheet').classList.add('full');
+  openProvince('', '__new__');
+}
+function tripDraft(){
+  return {
+    province:(document.getElementById('t_province')||{}).value||'',
+    city:(document.getElementById('t_city')||{}).value||'',
+    start:(document.getElementById('t_start')||{}).value||'',
+    end:(document.getElementById('t_end')||{}).value||'',
+    itinerary:(document.getElementById('t_itin')||{}).value||'',
+    food:(document.getElementById('t_food')||{}).value||'',
+    transport:(document.getElementById('t_tr')||{}).value||'',
+    tickets:(document.getElementById('t_tk')||{}).value||'',
+    notes:(document.getElementById('t_notes')||{}).value||'',
+    photos:(window._tmpPhotos||[]).slice()
+  };
+}
+function editTrip(id){
+  const l=trips();const t=l.find(function(x){return x.id===id})||{id:id,start:today()};
+  window._tripId=id;
+  window._tmpPhotos=(t.photos||[]).slice();
+  const provOpts=['<option value="">省 / 直辖市 / 自治区</option>'].concat(PROVINCES.map(function(p){return '<option '+(t.province===p?'selected':'')+'>'+p+'</option>'})).join('');
+  let photoHtml=(t.photos||[]).map(function(p){return '<img src="'+p+'">'}).join('');
+  openSheet('<div class="row" style="justify-content:space-between"><h3 style="margin:0"></h3><button class="plainbtn mut" onclick="closeSheet()">关闭</button></div>'
+    +'<div class="two" style="margin-top:6px"><div><label>省份</label><select id="t_province">'+provOpts+'</select></div>'
+    +'<div><label>城市</label><input id="t_city" value="'+esc(t.city||'')+'"></div></div>'
+    +'<div class="two"><div><label>开始日期</label><input id="t_start" type="date" value="'+esc(t.start||'')+'"></div>'
+    +'<div><label>结束日期</label><input id="t_end" type="date" value="'+esc(t.end||'')+'"></div></div>'
+    +'<label>行程安排</label><textarea id="t_itin" style="min-height:80px">'+esc(t.itinerary||'')+'</textarea>'
+    +'<label>饮食</label><textarea id="t_food" style="min-height:60px">'+esc(t.food||'')+'</textarea>'
+    +'<label>交通住宿</label><textarea id="t_tr" style="min-height:60px">'+esc(t.transport||'')+'</textarea>'
+    +'<label>提前预约购票（一行一项）</label><textarea id="t_tk" style="min-height:60px">'+esc(t.tickets||'')+'</textarea>'
+    +'<label>备注</label><textarea id="t_notes" style="min-height:50px">'+esc(t.notes||'')+'</textarea>'
+    +'<label>图片</label><div class="photo" id="tmp_photos">'+photoHtml+'</div>'
+    +'<label class="pill" style="justify-content:center;margin-top:6px">添加图片<input type="file" accept="image/*" multiple onchange="tripAddPhotos(this)" style="display:none"></label>'
+    +'<div class="row" style="margin-top:14px;justify-content:space-between"><button class="plainbtn sm mut" onclick="delTrip(\''+id+'\')">删除</button></div>');
+  ['t_province','t_city','t_start','t_end','t_itin','t_food','t_tr','t_tk','t_notes'].forEach(function(k){
+    const el=document.getElementById(k);
+    if(el){el.onchange=function(){saveTrip(id)};el.onblur=function(){saveTrip(id)}}
+  });
+}
+function tripAddPhotos(inp){addTempPhotos(inp,function(){saveTrip(window._tripId)})}
+function saveTrip(id){
+  const t=ensureTrip();
+  if(!t)return;
+  const d=tripDraft();
+  Object.assign(t,d);
+  saveTrips(trips());
+  if(cur==='trip')renderTrip();
+}
+function delTripConfirm(id){
+  if(!id){closeSheet();renderTrip();return}
+  if(!confirm('确定删除这次行程吗？删除后无法恢复。'))return;
+  if(!confirm('再确认一次：真的要删除吗？'))return;
+  saveTrips(trips().filter(function(x){return x.id!==id}));
+  closeSheet();renderTrip();toast('已删除');
+}
+function delTrip(id){
+  if(!confirm('删除这次旅行？'))return;
+  saveTrips(trips().filter(function(x){return x.id!==id}));
+  closeSheet();renderTrip();
+}
+const WEATHERS=['晴','多云','阴','小雨','中雨','大雨','雪','雷阵雨','雾','大风'];
+function diaryOf(d){return (store.get('diary',[])||[]).filter(function(x){return x.date===d})[0]||null}
+function currentDiary(){
+  const sel=window._dd||today();
+  return diaryOf(sel)||{date:sel,weather:'',mood:'',text:'',photos:[],liked:false,comments:[]};
+}
+function putDiary(d){
+  const all=(store.get('diary',[])||[]).filter(function(x){return x.date!==d.date});
+  all.push(d);store.set('diary',all);
+}
+function renderDiary(){
+  const sel=window._dd||today();
+  const cur=currentDiary();
+  const list=(store.get('diary',[])||[]).filter(function(x){return (x.text||'').trim()||(x.photos||[]).length||x.weather||x.mood})
+    .sort(function(a,b){return (a.date||'').localeCompare(b.date||'')});
+  const curW=cur.weather||'晴';
+  const wOpts=WEATHERS.map(function(w){return '<option '+(curW===w?'selected':'')+'>'+w+'</option>'}).join('');
+  let rows='';
+  list.forEach(function(x){
+    const comments=x.comments||[];
+    rows+='<div class="line" style="padding:8px 0">'
+      +'<div style="white-space:pre-wrap;font-size:14px;cursor:pointer" onclick="jumpDiaryDate(\''+x.date+'\')">'+esc((x.text||'').slice(0,90))+((x.text||'').length>90?'…':'')+'</div>'
+      +((x.photos||[]).length?'<div class="photo" style="margin-top:4px">'+x.photos.slice(0,3).map(function(p){return '<img src="'+p+'">'}).join('')+'</div>':'')
+      +'<div class="row" style="justify-content:space-between;margin-top:4px">'
+      +'<button style="border:0;background:none;padding:0;font-size:11px;color:var(--accent);cursor:pointer" onclick="jumpDiaryDate(\''+x.date+'\')">'+esc(x.date||'')+'</button>'
+      +'<span class="row" style="gap:10px">'
+      +'<button style="border:0;background:none;font-size:16px;cursor:pointer;color:'+(x.liked?'#e0245e':'var(--muted)')+'" onclick="likeDiary(\''+x.date+'\')">'+(x.liked?'♥':'♡')+'</button>'
+      +'<button style="border:0;background:none;font-size:15px;cursor:pointer;color:var(--muted)" onclick="openDiaryDetail(\''+x.date+'\')">💬'+(comments.length?' '+comments.length:'')+'</button>'
+      +'<button style="border:0;background:none;font-size:16px;cursor:pointer;color:var(--muted)" onclick="delDiaryDate(\''+x.date+'\')">×</button>'
+      +'</span></div></div>';
+  });
+  $('#pg-diary').innerHTML=
+    '<div class="block"><h2 style="margin:0">日记</h2>'
+    +'<div><label>日期</label><input type="date" id="d_date" value="'+sel+'" onchange="window._dd=this.value;renderDiary()" style="width:auto"></div>'
+    +'<div class="two"><div><label>天气</label><select id="d_weather" onchange="saveDiaryField()">'+wOpts+'</select></div>'
+    +'<div><label>心情</label><input id="d_mood" placeholder="" value="'+esc(cur.mood||'')+'" onchange="saveDiaryField()" onblur="saveDiaryField()"></div></div>'
+    +'<label>日记内容</label><textarea id="d_text" style="min-height:110px" onchange="saveDiaryField()" onblur="saveDiaryField()">'+esc(cur.text||'')+'</textarea>'
+    +'<label>图片</label><div class="photo" id="d_photos">'+(cur.photos||[]).map(function(p){return '<img src="'+p+'">'}).join('')+'</div>'
+    +'<label class="pill" style="justify-content:center;margin-top:6px">添加图片<input type="file" accept="image/*" multiple onchange="diaryAddPhotos(this)" style="display:none"></label>'
+    +'</div>'
+    +'<div class="block"><h2 style="margin:0 0 6px">总览 <span class="muted">'+list.length+'</span></h2>'
+    +'<div id="diaryList" style="max-height:420px;overflow-y:auto;-webkit-overflow-scrolling:touch">'+(rows||'')+'</div></div>';
+}
+function saveDiaryField(){
+  const cur=currentDiary();
+  const w=document.getElementById('d_weather'),m=document.getElementById('d_mood'),t=document.getElementById('d_text');
+  if(w)cur.weather=w.value||'晴';
+  if(m)cur.mood=m.value;
+  if(t)cur.text=t.value;
+  cur.photos=cur.photos||[];
+  putDiary(cur);
+}
+function diaryAddPhotos(inp){
+  pickImages(inp,function(list){
+    const cur=currentDiary();cur.photos=(cur.photos||[]).concat(list);
+    putDiary(cur);
+    const b=document.getElementById('d_photos');
+    if(b)b.innerHTML=cur.photos.map(function(p){return '<img src="'+p+'">'}).join('');
+  });
+}
+function jumpDiaryDate(date){
+  window._dd=date;
+  renderDiary();
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+function likeDiary(date){
+  const all=store.get('diary',[]);const d=all.find(function(x){return x.date===date});if(!d)return;
+  d.liked=!d.liked;store.set('diary',all);renderDiary();
+}
+function delDiaryDate(date){
+  if(!confirm('删除这一天的日记？'))return;
+  store.set('diary',(store.get('diary',[])||[]).filter(function(x){return x.date!==date}));
+  renderDiary();
+}
+function openDiaryDetail(date){
+  const d=(store.get('diary',[])||[]).find(function(x){return x.date===date});
+  if(!d){toast('没有这篇');return}
+  window._diaryDate=date;
+  const comments=d.comments||[];
+  let ch='';
+  comments.forEach(function(c,i){
+    if(window._cmtEdit===date+'-'+i){
+      ch+='<div class="line" style="display:flex;gap:6px;align-items:center"><input id="cmt_edit" value="'+esc(c.text)+'" style="flex:1"><button class="plainbtn xs mut" onclick="saveComment(\''+date+'\','+i+')">完成</button></div>';
+    }else{
+      ch+='<div class="line" style="display:flex;gap:8px"><div style="flex:1"><div>'+esc(c.text)+'</div><div class="muted" style="font-size:11px">'+esc(c.date||'')+'</div></div>'
+        +'<button class="plainbtn xs mut" onclick="editComment(\''+date+'\','+i+')">编辑</button>'
+        +'<button class="plainbtn xs mut" onclick="delComment(\''+date+'\','+i+')">删除</button></div>';
+    }
+  });
+  openSheet('<div class="row" style="justify-content:space-between"><b>'+esc(date)+(d.weather?' · '+esc(d.weather):'')+(d.mood?' · '+esc(d.mood):'')+'</b><button class="plainbtn mut" onclick="closeSheet()">关闭</button></div>'
+    +'<div style="white-space:pre-wrap;margin-top:8px">'+esc(d.text||'')+'</div>'
+    +((d.photos||[]).length?'<div class="photo" style="margin-top:8px">'+d.photos.map(function(p){return '<img src="'+p+'">'}).join('')+'</div>':'')
+    +'<label style="margin-top:12px">评论'+(comments.length?'（'+comments.length+'）':'')+'</label>'
+    +ch
+    +'<div class="row" style="margin-top:8px"><input id="cmt_new" placeholder="写评论" style="flex:1"><button class="pill" onclick="addComment()">添加</button></div>');
+}
+function addComment(){
+  const inp=document.getElementById('cmt_new');const txt=inp?(inp.value||'').trim():'';if(!txt)return;
+  const date=window._diaryDate;
+  const all=store.get('diary',[]);const d=all.find(function(x){return x.date===date});if(!d)return;
+  d.comments=d.comments||[];d.comments.push({date:today(),text:txt});store.set('diary',all);
+  openDiaryDetail(date);renderDiary();
+}
+function editComment(date,i){
+  window._cmtEdit=date+'-'+i;
+  openDiaryDetail(date);
+}
+function saveComment(date,i){
+  const el=document.getElementById('cmt_edit');if(!el)return;
+  const all=store.get('diary',[]);const d=all.find(function(x){return x.date===date});if(!d||!d.comments||!d.comments[i])return;
+  d.comments[i].text=el.value.trim();store.set('diary',all);
+  window._cmtEdit=null;
+  openDiaryDetail(date);renderDiary();
+}
+function delComment(date,i){
+  const all=store.get('diary',[]);const d=all.find(function(x){return x.date===date});if(!d||!d.comments)return;
+  d.comments.splice(i,1);store.set('diary',all);
+  openDiaryDetail(date);renderDiary();
+}
+
+/* ================= 其他 ================= */
+function otherHtml(){
+  return `<div class="block"><h2>备份</h2><div class="row"><button class="pill on" onclick="exportAll()">导出</button><button class="pill" onclick="document.getElementById('imp').click()">导入</button><input type="file" id="imp" accept="application/json,.json" class="hidden" onchange="importAll(this)"></div></div>
+    <div class="block"><h2>清空</h2><button class="pill" onclick="if(confirm('清空？先导出')){localStorage.clear();location.reload()}">清空本站数据</button></div>`;
+}
+function renderOther(){$('#pg-other').innerHTML=otherHtml()}
+function exportAll(){download('kong-'+today()+'.json',JSON.stringify(store.all(),null,2),'application/json');toast('已导出')}
+function importAll(inp){const f=inp.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{store.putAll(JSON.parse(rd.result));toast('导入完成');setTimeout(()=>location.reload(),500)}catch(e){toast('格式不对')}};rd.readAsText(f)}
+
+const R={today:renderToday,fan:renderFan,food:renderFood,body:renderBody,hospital:renderHospital,trip:renderTrip,diary:renderDiary,other:renderOther};
+(async function(){
+  const h=location.hash.slice(1);
+  await loadData();
+  if(!D.trip)D.trip={groups:[],checklist:[]};
+  $('#pages').innerHTML=PAGES.map(([k])=>`<section id="pg-${k}" class="hidden"></section>`).join('');
+  $('#pg-other').innerHTML=otherHtml();
+  $('#todayLabel').textContent=new Date().toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'short'});
+  applyProfile();
+  go(['today','fan','food','body','hospital','trip','diary'].includes(h)?h:'today');
+  if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+})();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cur)go(cur)});
+function newLive(){editLive(null)}
+function editLive(id){
+  let l=null;
+  if(id){l=(fanState().lives||[]).find(function(x){return x.id===id})}
+  if(!l)l={id:'',date:today(),time:hhmm(),photos:[]};
+  window._liveId=l.id||'';
+  let html='<div class="row" style="justify-content:space-between"><h3 style="margin:0">'+(id?'编辑':'')+'</h3>'
+    +'<button class="plainbtn mut" onclick="closeSheet()">关闭</button></div>'
+    +'<label>名称</label><input id="l_title" value="'+esc(l.title||'')+'">'
+    +'<div class="two"><div><label>城市</label><input id="l_city" value="'+esc(l.city||'')+'"></div>'
+    +'<div><label>时间</label><div class="dt"><input id="l_date" type="date" value="'+(l.date||today())+'"><input id="l_time" type="time" value="'+(l.time||hhmm())+'"></div></div></div>'
+    +'<label>地点</label><input id="l_place" value="'+esc(l.place||'')+'">'
+    +'<label>idea</label><textarea id="l_summary">'+esc(l.summary||'')+'</textarea>'
+    +'<label>照片</label><div class="photo" id="tmp_photos">'+photoGrid(l.photos||[])+'</div>'
+    +'<label class="pill" style="justify-content:center;margin-top:6px">添加图片<input type="file" accept="image/*" multiple onchange="pickTemp(this)" style="display:none"></label>';
+  window._tmpPhotos=(l.photos||[]).slice();
+  openSheet(html);
+  ['l_title','l_city','l_date','l_time','l_place','l_summary'].forEach(function(k){
+    let el=document.getElementById(k);
+    if(el){el.onchange=function(){saveLiveNew(window._liveId)};el.onblur=function(){saveLiveNew(window._liveId)}}
+  });
+}
+function saveLiveNew(id){
+  const st=fanState();st.lives=st.lives||[];
+  const data={title:$('#l_title').value.trim(),city:$('#l_city').value.trim(),date:$('#l_date').value,time:$('#l_time').value,place:$('#l_place').value.trim(),summary:$('#l_summary').value.trim(),photos:window._tmpPhotos||[]};
+  const hasContent=!!(data.title||data.city||data.place||data.summary||(data.photos||[]).length);
+  if(id){const v=st.lives.find(function(x){return x.id===id});if(v)Object.assign(v,data);else if(hasContent){st.lives.push(Object.assign({id:uid('l')},data))}}
+  else if(hasContent){
+    st.lives.push(Object.assign({id:uid('l')},data));
+    window._liveId=st.lives[st.lives.length-1].id;
+  }
+  saveFan(st);
+  if(cur==='fan')renderFan();
+}
+function delLive(id){
+  if(!confirm('删除这条？'))return;
+  const st=fanState();st.lives=(st.lives||[]).filter(function(x){return x.id!==id});saveFan(st);closeSheet();renderFan();
+}
+
+</script>
+</body>
+</html>
+
