@@ -490,6 +490,27 @@ nav button .ico{width:22px;height:22px}
 .plan-mode .bars i{height:1.7px!important}
 #pg-plan>.block:first-child .row:first-child>button:last-child{
   font-size:12px!important;padding:4px 0!important;min-height:0!important;line-height:1.3!important}
+
+/* ---------- 双笙图集顶部条 ---------- */
+.ss-bar{align-items:center!important}
+.ss-acts{display:flex;align-items:center;gap:6px}
+.ss-act{
+  display:inline-flex;align-items:center;justify-content:center;
+  height:32px;min-height:32px;padding:0 10px;margin:0;
+  font-size:13px;line-height:1;color:var(--ink);font-family:inherit;
+  border:0;background:none;border-radius:8px;cursor:pointer;white-space:nowrap}
+.ss-act.mut{color:var(--muted)}
+.ss-act.danger{color:var(--danger)}
+.ss-act:active{background:var(--accent-soft)}
+
+/* ---------- 今日：问候与标题同行 ---------- */
+.hello-row{display:flex;align-items:baseline;gap:8px!important}
+.hello-row .hello-name{font-size:20px;line-height:1.2}
+.hello-row .hello-sub{margin:0!important;font-size:13px!important;line-height:1.2;color:var(--muted)}
+
+/* 今日：日记栏的天气心情 + 图片 */
+.diary-head{display:flex;align-items:center;gap:8px;margin-bottom:2px}
+.diary-wx{font-size:12px;color:var(--muted);letter-spacing:.02em}
 </style>
 <link rel="icon" type="image/png" href="assets/icons/icon-192.png">
 </head>
@@ -985,24 +1006,24 @@ function renderToday(){
   let diaryPrev='';
   if(dt){
     const txt=dt.text||'';
-    diaryPrev='<div class="line-preview" style="white-space:normal;cursor:pointer" onclick="go(&quot;diary&quot;)">'+esc(shortText(txt||((dt.photos||[]).length?'图片 '+(dt.photos||[]).length+' 张':''),46))+'</div>';
+    const wx=[dt.weather,dt.mood].filter(Boolean).join(' · ');
+    const imgs=(dt.photos||[]).slice(0,4);
+    diaryPrev='<div class="diary-head"><span class="diary-wx">'+esc(wx||'—')+'</span></div>'
+      +(txt?'<div class="line-preview" style="white-space:normal;cursor:pointer" onclick="go(&quot;diary&quot;)">'+esc(shortText(txt,46))+'</div>':'')
+      +(imgs.length?'<div class="thumb-row">'+imgs.map(function(src){return picImg(src,'onclick="showImg(\''+src+'\')"')}).join('')+'</div>':'');
   }
 
   $('#pg-today').innerHTML=`
     <div class="block hero">
       <div class="hello">
-        <div class="hello-txt"><div class="hello-name">今天</div><div class="hello-sub">${dayGreeting()}</div></div>
+        <div class="hello-txt hello-row"><div class="hello-name">今天</div><div class="hello-sub">${dayGreeting()}</div></div>
       </div>
       <div class="stat3">
         <div><div class="v">${kpiHtml(lastW.am==null?null:lastW.am,'kg')}</div><div class="k">早上</div>${deltaTxt||'<div class="delta">&nbsp;</div>'}</div>
         <div><div class="v">${kpiHtml(lastW.pm==null?null:lastW.pm,'kg')}</div><div class="k">睡前</div><div class="delta">&nbsp;</div></div>
         <div><div class="v">${kpiHtml(sh,'h')}</div><div class="k">睡眠</div><div class="delta">&nbsp;</div></div>
       </div>
-      <div class="row" style="margin-top:14px;gap:10px">
-        <button class="pill" style="flex:1" onclick="go('body')">记体重</button>
-        <button class="pill" style="flex:1" onclick="go(&quot;diary&quot;)">写日记</button>
-      </div>
-    </div>
+          </div>
     <div class="block${line?'':' is-empty'}"><div class="line-title">线下</div>${line}</div>
     <div class="block${food?'':' is-empty'}"><div class="line-title">饮食</div>${food}</div>
     <div class="block${diaryPrev?'':' is-empty'}"><div class="line-title">日记</div>${diaryPrev}</div>
@@ -1098,7 +1119,13 @@ function ssGo(state,id){
 }
 
 /* ---- 图集页 ---- */
+function ssEnsureFull(){
+  window._keepFull=true;
+  const sh=document.getElementById('sheet');
+  if(sh)sh.classList.add('full');
+}
 function ssRenderAlbum(){
+  ssEnsureFull();
   const list=ssPhotos();
   let grid='';
   list.forEach(function(ph){
@@ -1112,13 +1139,13 @@ function ssRenderAlbum(){
   });
   const selCount=Object.keys(window._ssSel||{}).length;
   const bar = window._ssSelectMode
-    ? '<button class="plainbtn sm" onclick="ssSelAll()">全选</button>'
-      +'<button class="plainbtn sm" style="color:var(--danger)" onclick="ssDelSelected()">删除'+(selCount?'（'+selCount+'）':'')+'</button>'
-      +'<button class="plainbtn sm mut" onclick="ssExitSelect()">完成</button>'
-    : '<label class="plainbtn sm" style="cursor:pointer">上传<input type="file" accept="image/*" multiple onchange="ssAlbumUpload(this)" style="display:none"></label>'
-      +'<button class="plainbtn sm" onclick="ssEnterSelect()">选择</button>'
-      +'<button class="plainbtn sm mut" onclick="ssPageClose()">关闭</button>';
-  openSheet('<div class="pagebar"><b>'+list.length+' 张图</b><span class="row" style="gap:10px">'+bar+'</span></div>'
+    ? '<button class="ss-act" onclick="ssSelAll()">全选</button>'
+      +'<button class="ss-act danger" onclick="ssDelSelected()">删除'+(selCount?'（'+selCount+'）':'')+'</button>'
+      +'<button class="ss-act mut" onclick="ssExitSelect()">完成</button>'
+    : '<label class="ss-act" style="cursor:pointer">上传<input type="file" accept="image/*" multiple onchange="ssAlbumUpload(this)" style="display:none"></label>'
+      +'<button class="ss-act" onclick="ssEnterSelect()">选择</button>'
+      +'<button class="ss-act mut" onclick="ssPageClose()">关闭</button>';
+  openSheet('<div class="pagebar ss-bar"><b>'+list.length+' 张图</b><span class="ss-acts">'+bar+'</span></div>'
     +'<div class="ss-photos" style="padding:12px 0 0" id="ssgrid">'+(grid||'')+'</div>');
 
   const g=document.getElementById('ssgrid');
@@ -1140,6 +1167,7 @@ function ssRenderAlbum(){
 
 /* ---- 单张详情页 ---- */
 function ssRenderPhoto(id){
+  ssEnsureFull();
   const list=ssPhotos();
   const ph=list.find(function(x){return x.id===id});
   if(!ph){toast('没找到');return}
@@ -1167,6 +1195,7 @@ function ssPageBack(){
   if(st.length){st.pop();ssGo(st.pop()==='album'?'album':'album');window._ssStack=st;return}
   ssPageClose();
 }
+function ssRestoreFull(){setTimeout(ssEnsureFull,30);setTimeout(ssEnsureFull,200)}
 function ssPageClose(){
   window._ssStack=[];
   window._ssPageState=null;
@@ -1189,22 +1218,30 @@ function ssDelSelected(){
   const n=Object.keys(sel).length;
   if(!n){toast('先选几张');return}
   if(!confirm('删除选中的 '+n+' 张图片？'))return;
+  const gone=ssPhotos().filter(function(p){return sel[p.id]});
   saveSsPhotos(ssPhotos().filter(function(p){return !sel[p.id]}));
+  // 同时清掉照片仓库里的原图
+  gone.forEach(function(p){if(String(p.src).indexOf('p_')===0)picDel(p.src)});
   window._ssSel={};window._ssSelectMode=false;
-  ssRenderAlbum();renderFan();toast('已删除 '+n+' 张');
+  ssGo('album');
+  toast('已删除 '+n+' 张');
 }
 /* 图集页上传：压缩完一次性写入，然后刷新图集 */
-function ssAlbumUpload(inp){ssAddPhotos(inp,function(){ssRenderAlbum()})}
+function ssAlbumUpload(inp){ssAddPhotos(inp,function(){ssGo('album');ssRestoreFull()})}
 
 /* 详情页删除当前这张 */
 function delSsPhotoNow(){
   const id=window._ssNowId;
   if(!id)return;
   if(!confirm('删除这张图片和它的评论？'))return;
+  const cur0=ssPhotos().find(function(x){return x.id===id});
   saveSsPhotos(ssPhotos().filter(function(x){return x.id!==id}));
+  if(cur0&&String(cur0.src).indexOf('p_')===0)picDel(cur0.src);
   window._ssStack=[];
-  ssRenderAlbum();
-  renderFan();
+  window._ssNowId=null;
+  window._ssSelectMode=false;
+  window._ssSel={};
+  ssGo('album');
   toast('已删除');
 }
 
@@ -2389,10 +2426,13 @@ function saveTripMeta(){
   const pvEl=document.getElementById('tp_prov'),ctEl=document.getElementById('tp_city');
   const pvV=pvEl?pvEl.value:'',ctV=ctEl?ctEl.value.trim():'';
   if(!t){
-    if(!pvV&&!ctV)return;               // 省市都没填，先不建
-    t={id:uid('t'),province:pvV,city:ctV,start:today(),end:today(),itinerary:'',food:'',transport:'',tickets:'',notes:'',photos:[],score:null,idea:'',comments:[]};
+    const d=window._tripDraft||{};
+    if(!pvV&&!ctV&&!d.itinerary&&!d.food&&!d.transport&&!d.notes)return;
+    t={id:uid('t'),province:pvV,city:ctV,start:today(),end:today(),
+       itinerary:d.itinerary||'',food:d.food||'',transport:d.transport||'',tickets:'',notes:d.notes||'',
+       photos:[],score:null,idea:'',comments:[]};
     l.push(t);saveTrips(l);
-    window._tripId=t.id;window._tripDraftMode=false;
+    window._tripId=t.id;window._tripDraftMode=false;window._tripDraft=null;
   }
   const pv=document.getElementById('tp_prov'),ct=document.getElementById('tp_city'),
         st=document.getElementById('tp_start'),en=document.getElementById('tp_end');
@@ -2435,19 +2475,31 @@ function tripPlanHtml(t){
 function savePlanField(id){
   const el=document.getElementById(id);if(!el)return;
   const val=el.value;
+  const KEY={tp_itin:'itinerary',tp_food:'food',tp_tr:'transport',tp_notes:'notes'};
+  const f=KEY[id];if(!f)return;
+  // 1) 记进草稿
   const draft=window._tripDraft||(window._tripDraft={});
-  if(id==='tp_itin')draft.itinerary=val;
-  if(id==='tp_food')draft.food=val;
-  if(id==='tp_tr')draft.transport=val;
-  if(id==='tp_notes')draft.notes=val;
-  const t=ensureTrip();
-  if(!t)return;
+  draft[f]=val;
+  // 2) 已有记录 → 直接按 id 精确写入
   const l=trips();
-  if(id==='tp_itin')t.itinerary=el.value;
-  if(id==='tp_food')t.food=el.value;
-  if(id==='tp_tr')t.transport=el.value;
-  if(id==='tp_notes')t.notes=el.value;
-  saveTrips(l);
+  let t=window._tripId?l.find(function(x){return x.id===window._tripId}):null;
+  if(t){
+    t[f]=val;
+    saveTrips(l);
+    return;
+  }
+  // 3) 没有记录：只要有内容就新建
+  const pvEl=document.getElementById('tp_prov'),ctEl=document.getElementById('tp_city');
+  const pv=(pvEl&&pvEl.value)||draft.province||window._prov||'';
+  const ct=(ctEl&&ctEl.value.trim())||draft.city||'';
+  const anyText=!!(pv||ct||draft.itinerary||draft.food||draft.transport||draft.notes);
+  if(!anyText)return;
+  t={id:uid('t'),province:pv,city:ct,
+     start:draft.start||today(),end:draft.end||today(),
+     itinerary:draft.itinerary||'',food:draft.food||'',transport:draft.transport||'',
+     tickets:'',notes:draft.notes||'',photos:(draft.photos||[]).slice(),score:null,idea:'',comments:[]};
+  l.push(t);saveTrips(l);
+  window._tripId=t.id;window._tripDraftMode=false;window._tripDraft=null;
   if(cur==='trip')renderTrip();
 }
 function tripPlanAddPhotos(inp){
@@ -2712,7 +2764,9 @@ function renderDiary(){
     +'<div class="two"><div><label>天气</label><select id="d_weather" onchange="saveDiaryField()">'+wOpts+'</select></div>'
     +'<div><label>心情</label><input id="d_mood" placeholder="" value="'+esc(cur.mood||'')+'" onchange="saveDiaryField()" onblur="saveDiaryField()"></div></div>'
     +'<label>日记内容</label><textarea id="d_text" style="min-height:110px" onchange="saveDiaryField()" onblur="saveDiaryField()">'+esc(cur.text||'')+'</textarea>'
-    +'<label>图片</label><div class="photo" id="d_photos">'+(cur.photos||[]).map(function(p){return picImg(p,'')}).join('')+'</div>'
+    +'<label>图片</label><div class="photo" id="d_photos">'+(cur.photos||[]).map(function(p,i){
+        return '<div class="lp-cell">'+picImg(p,'')+'<button class="cov-del" onclick="delDiaryPhoto(\''+sel+'\','+i+')">×</button></div>';
+      }).join('')+'</div>'
     +'<label class="pill" style="justify-content:center;margin-top:6px">添加图片<input type="file" accept="image/*" multiple onchange="diaryAddPhotos(this)" style="display:none"></label>'
     +'</div>';
   fillPics(document.getElementById('pg-diary'));
@@ -2728,11 +2782,25 @@ function saveDiaryField(){
 }
 function diaryAddPhotos(inp){
   pickImages(inp,function(list){
+    if(!list.length)return;
     const cur=currentDiary();cur.photos=(cur.photos||[]).concat(list);
     putDiary(cur);
-    const b=document.getElementById('d_photos');
-    if(b)b.innerHTML=cur.photos.map(function(p){return '<img src="'+p+'">'}).join('');
+    renderDiary();
+    toast('已添加 '+list.length+' 张');
   });
+}
+/* 删除某天的一张日记图片 */
+function delDiaryPhoto(date,i){
+  if(!confirm('删除这张图片？'))return;
+  const all=store.get('diary',[])||[];
+  const d=all.find(function(x){return x.date===date});
+  if(!d||!d.photos||!d.photos[i])return;
+  const gone=d.photos.splice(i,1)[0];
+  store.set('diary',all);
+  if(gone&&String(gone).indexOf('p_')===0)picDel(gone);
+  if(window._diaryOpen){openDiaryDetail(date)}
+  renderDiary();
+  toast('已删除');
 }
 function jumpDiaryDate(date){
   window._dd=date;
@@ -2749,6 +2817,7 @@ function delDiaryDate(date){
   renderDiary();
 }
 function openDiaryDetail(date){
+  window._diaryOpen=true;
   const d=(store.get('diary',[])||[]).find(function(x){return x.date===date});
   if(!d){toast('没有这篇');return}
   window._diaryDate=date;
@@ -2765,7 +2834,9 @@ function openDiaryDetail(date){
   });
   openSheet('<div class="row" style="justify-content:space-between"><b>'+esc(date)+(d.weather?' · '+esc(d.weather):'')+(d.mood?' · '+esc(d.mood):'')+'</b><button class="plainbtn mut" onclick="closeSheet()">关闭</button></div>'
     +'<div style="white-space:pre-wrap;margin-top:8px">'+esc(d.text||'')+'</div>'
-    +((d.photos||[]).length?'<div class="photo" style="margin-top:8px">'+d.photos.map(function(p){return picImg(p,'')}).join('')+'</div>':'')
+    +((d.photos||[]).length?'<div class="photo" style="margin-top:8px">'+d.photos.map(function(p,i){
+        return '<div class="lp-cell">'+picImg(p,'')+'<button class="cov-del" onclick="delDiaryPhoto(\''+date+'\','+i+')">×</button></div>';
+      }).join('')+'</div>':'')
     +'<label style="margin-top:12px">评论'+(comments.length?'（'+comments.length+'）':'')+'</label>'
     +ch
     +'<div class="row" style="margin-top:8px"><input id="cmt_new" placeholder="写评论" style="flex:1"><button class="pill" onclick="addComment()">添加</button></div>');
