@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>空</title>
+<title>日常</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#f6f3ee">
 <link rel="apple-touch-icon" href="assets/icon.svg">
@@ -207,10 +207,32 @@ input.mini{padding:8px 10px;font-size:15px}
 /* 详情页顶栏：返回 / 日期 / 删除 同一行 */
 .detail-topbar{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:2px 0 8px}
 .detail-topbar b{font-size:15px}
+
+/* ---------- 地图缩放容器 ---------- */
+.mapbox{overflow:hidden;touch-action:none;position:relative;background:var(--card-2);border-radius:12px}
+.mapbox svg{will-change:transform;display:block}
+
+/* ---------- 随身物品：两列横排 ---------- */
+.pack-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 10px;margin-top:4px}
+.pack-cell{display:flex;align-items:center;gap:8px;padding:6px 2px;margin:0;min-width:0}
+.pack-cell input[type=checkbox]{flex:0 0 auto}
+.pack-txt{flex:1;min-width:0;font-size:14px;color:var(--ink);line-height:1.4;overflow-wrap:anywhere}
+
+/* ---------- 图片上的小删除按钮（线下图片） ---------- */
+.lp-cell{position:relative}
+.lp-cell img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:10px;border:1px solid var(--line)}
+.lp-cell .cov-del{position:absolute;right:4px;top:4px;width:24px;height:24px;border-radius:50%;border:0;background:rgba(20,16,12,.62);color:#fff;font-size:14px;line-height:1;cursor:pointer}
+
+/* 窄屏时随身物品仍两列，但字号小一点 */
+@media(max-width:360px){.pack-txt{font-size:13px}}
+
+/* ---------- 今日：饮食缩略图 ---------- */
+.thumb-row{display:flex;gap:6px;margin-top:6px;overflow-x:auto}
+.thumb-row img{width:56px;height:56px;flex:0 0 56px;object-fit:cover;border-radius:8px;border:1px solid var(--line);cursor:pointer}
 </style>
 </head>
 <body>
-<div class="top"><div class="row" style="gap:8px"><div class="logo" onclick="openSettings()" style="width:30px;height:30px;border-radius:50%;background:var(--card);border:1px solid var(--line);cursor:pointer;overflow:hidden"></div><h1 onclick="openSettings()" style="cursor:pointer">空</h1></div><span class="sub" id="todayLabel"></span></div>
+<div class="top"><div class="row" style="gap:8px"><div class="logo" onclick="openSettings()" style="width:30px;height:30px;border-radius:50%;background:var(--card);border:1px solid var(--line);cursor:pointer;overflow:hidden"></div><h1 onclick="openSettings()" style="cursor:pointer">日常</h1></div><span class="sub" id="todayLabel"></span></div>
 <div class="offline" id="offlineNote">离线：歌曲和打包清单模板没加载（用电脑上的「启动工作台.bat」打开即可）。</div>
 <main><div id="pages"></div><section id="pg-other" class="hidden"></section></main>
 <nav id="nav"></nav>
@@ -296,7 +318,7 @@ function go(k){
   R[k]&&R[k]();window.scrollTo({top:0});
 }
 function toggleMore(){closeSheet();go('other')}
-function prof(){const p=store.get('profile',{})||{};return {name:p.name||'空',avatar:p.avatar||''}}
+function prof(){const p=store.get('profile',{})||{};return {name:p.name||'日常',avatar:p.avatar||''}}
 function openSettings(){
   const p=store.get('profile',{})||{};
   openSheet('<div class="row" style="justify-content:space-between"><h3 style="margin:0">设置</h3><button class="plainbtn mut" onclick="closeSheet()">关闭</button></div>'
@@ -404,9 +426,13 @@ function showLine(){
 function foodTeaser(){
   const t=today();
   const meals=(store.get('food',{})[t])||[];
-  if(!meals.length)return '';
-  const txt=meals.map(function(m){return m.text||'📷'}).join(' · ');
-  return '<div class="line-preview" style="white-space:normal">'+esc(txt)+'</div>';
+  const texts=meals.map(function(m){return (m.text||'').trim()}).filter(Boolean);
+  const imgs=meals.map(function(m){return m.img}).filter(Boolean);
+  if(!texts.length&&!imgs.length)return '';
+  let html='';
+  if(texts.length)html+='<div class="line-preview" style="white-space:normal;cursor:pointer" onclick="go(&quot;food&quot;)">'+esc(texts.join(' · '))+'</div>';
+  if(imgs.length)html+='<div class="thumb-row">'+imgs.slice(0,4).map(function(src){return '<img src="'+src+'" onclick="showImg(\''+src+'\')">'}).join('')+'</div>';
+  return html;
 }
 
 /* ================= 双笙 ================= */
@@ -456,19 +482,29 @@ function setWorkPage(n){workPage=Math.max(1,n);drawWorks()}
 /* ---------- 双笙：用户上传的图片 + 评论 ---------- */
 const ssPhotos=()=>store.get('ssphotos',[])||[];
 function saveSsPhotos(list){store.set('ssphotos',list)}
-function ssAddPhotos(inp){
+function ssAddPhotos(inp,done){
   pickImages(inp,function(urls){
+    if(!urls.length)return;
     const list=ssPhotos();
-    urls.forEach(function(u){list.unshift({id:uid('sp'),src:u,note:'',date:today(),comments:[]})});
+    urls.forEach(function(u){list.unshift({id:uid('sp'),src:u,date:today(),comments:[]})});
     saveSsPhotos(list);
+    if(done)done();
     renderFan();
-    toast('已添加');
+    toast('已添加 '+urls.length+' 张');
   });
 }
-/* 完整图集：网格列出全部图片，点一张看详情 */
-function ssAlbumClose(){closeSheet()}
-function openSsAlbum(openId){
-  if(openId){openSsPhoto(openId);return}
+/* ================= 双笙图片页（整页切换，不叠层） ================= */
+/* 页面状态：'album' 看全部图集 | 'photo' 看单张详情 */
+function ssGo(state,id){
+  window._ssPageState=state;
+  window._ssNowId=id||null;
+  window._keepFull=true;
+  $('#sheet').classList.add('full');
+  if(state==='photo') ssRenderPhoto(id); else ssRenderAlbum();
+}
+
+/* ---- 图集页 ---- */
+function ssRenderAlbum(){
   const list=ssPhotos();
   let grid='';
   list.forEach(function(ph){
@@ -480,42 +516,79 @@ function openSsAlbum(openId){
       +'<span class="ss-ph-ck">'+(on?'✓':'')+'</span>'
       +'</div>';
   });
-  window._layer='album';
-  window._keepFull=true;
-  $('#sheet').classList.add('full');
   const selCount=Object.keys(window._ssSel||{}).length;
-  openSheet('<div class="pagebar"><b>'+list.length+' 张图</b>'
-    +'<span class="row" style="gap:10px">'
-    +(window._ssSelectMode
-      ? ('<button class="plainbtn sm" onclick="ssSelAll()">全选</button>'
-         +'<button class="plainbtn sm" style="color:var(--danger)" onclick="ssDelSelected()">删除'+(selCount?'（'+selCount+'）':'')+'</button>'
-         +'<button class="plainbtn sm mut" onclick="ssExitSelect()">完成</button>')
-      : ('<button class="plainbtn sm" onclick="ssEnterSelect()">选择</button>'
-         +'<button class="plainbtn sm mut" onclick="ssAlbumClose()">关闭</button>'))
-    +'</span></div>'
-    +'<div class="ss-photos" style="padding:12px 0 0" data-grid="1">'+(grid||'')+'</div>');
-  const gridEl=document.querySelector('#panel [data-grid]');
-  if(gridEl)gridEl.onclick=function(e){
+  const bar = window._ssSelectMode
+    ? '<button class="plainbtn sm" onclick="ssSelAll()">全选</button>'
+      +'<button class="plainbtn sm" style="color:var(--danger)" onclick="ssDelSelected()">删除'+(selCount?'（'+selCount+'）':'')+'</button>'
+      +'<button class="plainbtn sm mut" onclick="ssExitSelect()">完成</button>'
+    : '<label class="plainbtn sm" style="cursor:pointer">上传<input type="file" accept="image/*" multiple onchange="ssAlbumUpload(this)" style="display:none"></label>'
+      +'<button class="plainbtn sm" onclick="ssEnterSelect()">选择</button>'
+      +'<button class="plainbtn sm mut" onclick="ssPageClose()">关闭</button>';
+  openSheet('<div class="pagebar"><b>'+list.length+' 张图</b><span class="row" style="gap:10px">'+bar+'</span></div>'
+    +'<div class="ss-photos" style="padding:12px 0 0" id="ssgrid">'+(grid||'')+'</div>');
+
+  const g=document.getElementById('ssgrid');
+  if(g)g.onclick=function(e){
     const cell=e.target.closest('.ss-ph');
     if(!cell)return;
     const id=cell.getAttribute('data-id');
     if(window._ssSelectMode){
       window._ssSel=window._ssSel||{};
       if(window._ssSel[id])delete window._ssSel[id];else window._ssSel[id]=1;
-      openSsAlbum();
+      ssRenderAlbum();
     }else{
-      openSsPhoto(id,'album');
+      window._ssStack=(window._ssStack||[]);
+      window._ssStack.push('album');
+      ssGo('photo',id);
     }
   };
 }
-function ssEnterSelect(){window._ssSelectMode=true;window._ssSel={};openSsAlbum()}
-function ssExitSelect(){window._ssSelectMode=false;window._ssSel={};openSsAlbum()}
+
+/* ---- 单张详情页 ---- */
+function ssRenderPhoto(id){
+  const list=ssPhotos();
+  const ph=list.find(function(x){return x.id===id});
+  if(!ph){toast('没找到');return}
+  window._ssNowId=id;
+  let cm='';
+  (ph.comments||[]).forEach(function(c,i){
+    cm+='<div class="line" style="display:flex;gap:8px;align-items:flex-start">'
+      +'<div style="flex:1"><div>'+esc(c.text)+'</div><div class="muted" style="font-size:11px">'+esc(c.date||'')+'</div></div>'
+      +'<button class="plainbtn xs mut" onclick="delSsComment('+i+')">删除</button></div>';
+  });
+  openSheet('<div class="pagebar"><button class="plainbtn sm" onclick="ssPageBack()">‹ 返回</button>'
+    +'<b>'+(ph.date||'')+'</b>'
+    +'<button class="plainbtn sm" style="color:var(--danger)" onclick="delSsPhotoNow()">删除</button></div>'
+    +'<div id="ssphoto_detail" class="detail-wrap">'
+    +'<img src="'+ph.src+'" style="width:100%;border-radius:14px;margin-top:8px" onclick="ssShowPhotoImg(\''+ph.src+'\')">'
+    +'<label>评论'+((ph.comments||[]).length?'（'+ph.comments.length+'）':'')+'</label>'
+    +cm
+    +'<div class="row" style="margin-top:8px"><input id="ss_cmt" placeholder="写评论" style="flex:1"><button class="pill" onclick="addSsComment()">添加</button></div>'
+    +'</div>');
+}
+
+/* ---- 返回：按栈回退；首页进来的直接关闭 ---- */
+function ssPageBack(){
+  const st=window._ssStack||[];
+  if(st.length){st.pop();ssGo(st.pop()==='album'?'album':'album');window._ssStack=st;return}
+  ssPageClose();
+}
+function ssPageClose(){
+  window._ssStack=[];
+  window._ssPageState=null;
+  window._ssNowId=null;
+  closeSheet();
+  if(cur==='fan')renderFan();
+}
+
+function ssEnterSelect(){window._ssSelectMode=true;window._ssSel={};ssRenderAlbum()}
+function ssExitSelect(){window._ssSelectMode=false;window._ssSel={};ssRenderAlbum()}
 function ssSelAll(){
   const all=ssPhotos();
-  const allOn=all.every(function(p){return window._ssSel&&window._ssSel[p.id]});
+  const allOn=all.length&&all.every(function(p){return window._ssSel&&window._ssSel[p.id]});
   window._ssSel={};
   if(!allOn)all.forEach(function(p){window._ssSel[p.id]=1});
-  openSsAlbum();
+  ssRenderAlbum();
 }
 function ssDelSelected(){
   const sel=window._ssSel||{};
@@ -524,56 +597,50 @@ function ssDelSelected(){
   if(!confirm('删除选中的 '+n+' 张图片？'))return;
   saveSsPhotos(ssPhotos().filter(function(p){return !sel[p.id]}));
   window._ssSel={};window._ssSelectMode=false;
-  renderFan();openSsAlbum();toast('已删除 '+n+' 张');
+  ssRenderAlbum();renderFan();toast('已删除 '+n+' 张');
 }
-function openSsPhoto(id,from){
-  const list=ssPhotos();
-  const ph=list.find(function(x){return x.id===id});
-  if(!ph){toast('没找到');return}
-  window._ssPhotoId=id;
-  window._photoImgOpen=false;
-  // 不要全屏：从底部升起，上方露出上一层（图集）的一部分
-  window._keepFull=false;
-  window._sheetPhoto=true;
-  // 记录来源层：从图集点开 -> 'album'，从首页点开 -> 'home'
-  window._photoFrom=(from==='album'||window._layer==='album')?'album':'home';
-  let cm='';
-  (ph.comments||[]).forEach(function(c,i){
-    cm+='<div class="line" style="display:flex;gap:8px;align-items:flex-start">'
-      +'<div style="flex:1"><div>'+esc(c.text)+'</div><div class="muted" style="font-size:11px">'+esc(c.date||'')+'</div></div>'
-      +'<button class="plainbtn xs mut" onclick="delSsComment('+i+')">删除</button></div>';
-  });
-  const backLabel=(window._photoFrom==='album')?'‹ 返回':'‹ 返回';
-  openSheet('<div id="ssphoto_detail" class="detail-wrap">'
-    +'<div class="detail-topbar"><button class="plainbtn sm" onclick="ssPhotoClose()">'+backLabel+'</button>'
-    +'<b>'+(ph.date||'')+'</b>'
-    +'<button class="plainbtn sm" style="color:var(--danger)" onclick="delSsPhoto(\''+id+'\')">删除</button></div>'
-    +'<img src="'+ph.src+'" style="width:100%;border-radius:14px;margin-top:8px" onclick="ssShowPhotoImg(\''+ph.src+'\')">'
-    +'<label>评论'+((ph.comments||[]).length?'（'+ph.comments.length+'）':'')+'</label>'
-    +cm
-    +'<div class="row" style="margin-top:8px"><input id="ss_cmt" placeholder="写评论" style="flex:1"><button class="pill" onclick="addSsComment()">添加</button></div>'
-    +'</div>');
+/* 图集页上传：压缩完一次性写入，然后刷新图集 */
+function ssAlbumUpload(inp){ssAddPhotos(inp,function(){ssRenderAlbum()})}
+
+/* 详情页删除当前这张 */
+function delSsPhotoNow(){
+  const id=window._ssNowId;
+  if(!id)return;
+  if(!confirm('删除这张图片和它的评论？'))return;
+  saveSsPhotos(ssPhotos().filter(function(x){return x.id!==id}));
+  window._ssStack=[];
+  ssRenderAlbum();
+  renderFan();
+  toast('已删除');
 }
-/* 点空白处返回：容器空白、或弹层面板留白都算 */
-function bindBlankClose(wrapId,fn){
-  const wrap=document.getElementById(wrapId);
-  const panel=document.getElementById('panel');
-  function hit(e){
-    const t=e.target;
-    if(t===wrap||t===panel)return true;
-    return t.classList&&t.classList.contains('detail-wrap');
-  }
-  if(wrap)wrap.onclick=function(e){if(hit(e))fn()};
-  if(panel)panel.onclick=function(e){if(hit(e))fn()};
+
+/* 兼容旧调用 */
+function openSsAlbum(openId){
+  window._ssStack=[];
+  if(openId){window._ssStack.push('album');ssGo('photo',openId);return}
+  ssGo('album');
 }
-function ssShowPhotoImg(src){
-  window._photoImgOpen=true;
-  showImg(src);
+function openSsPhoto(id){
+  window._ssStack=window._ssStack||[];
+  ssGo('photo',id);
 }
 function ssPhotoClose(){
-  if(window._photoFrom==='album'||window._layer==='album'){openSsAlbum();return}
+  if((window._ssStack||[]).length){window._ssStack.pop();ssRenderAlbum();return}
   closeSheet();
 }
+function ssShowPhotoImg(src){
+  window._ssImgbg=true;
+  window._keepFull=true;
+  $('#sheet').classList.add('full');
+  openSheet('<div class="img-view" onclick="ssImgBack()"><img src="'+src+'" alt=""></div>');
+}
+function ssImgBack(){
+  window._ssImgbg=false;
+  if(window._ssPageState==='photo')ssRenderPhoto(window._ssNowId);
+  else if(window._ssPageState==='album')ssRenderAlbum();
+  else closeSheet();
+}
+
 function saveSsNote(){
   const el=document.getElementById('ss_note');if(!el)return;   // 说明已移除，保留兼容
   const list=ssPhotos();const ph=list.find(function(x){return x.id===window._ssPhotoId});
@@ -582,13 +649,15 @@ function saveSsNote(){
 }
 function addSsComment(){
   const inp=document.getElementById('ss_cmt');const txt=inp?(inp.value||'').trim():'';if(!txt)return;
-  const list=ssPhotos();const ph=list.find(function(x){return x.id===window._ssPhotoId});if(!ph)return;
+  const list=ssPhotos();const ph=list.find(function(x){return x.id===window._ssNowId});if(!ph)return;
   ph.comments=ph.comments||[];ph.comments.push({date:today(),text:txt});
-  saveSsPhotos(list);openSsPhoto(window._ssPhotoId);renderFan();
+  saveSsPhotos(list);
+  ssRenderPhoto(window._ssNowId);
 }
 function delSsComment(i){
-  const list=ssPhotos();const ph=list.find(function(x){return x.id===window._ssPhotoId});if(!ph||!ph.comments)return;
-  ph.comments.splice(i,1);saveSsPhotos(list);openSsPhoto(window._ssPhotoId);renderFan();
+  const list=ssPhotos();const ph=list.find(function(x){return x.id===window._ssNowId});if(!ph||!ph.comments)return;
+  ph.comments.splice(i,1);saveSsPhotos(list);
+  ssRenderPhoto(window._ssNowId);
 }
 function delSsPhoto(id){
   if(!confirm('删除这张图片和它的评论？'))return;
@@ -600,12 +669,18 @@ function renderFan(){
   const _st=fanState();_st.works=works;saveFan(_st);
   window._fanWorks=works;
   const lives=(_st.lives||[]).slice().sort(function(a,b){return ((b.date||'')+(b.time||'')).localeCompare((a.date||'')+(a.time||''))});
-  livePage=Math.min(livePage,Math.max(1,Math.ceil(lives.length/PAGE_SIZE)));
-  const liveSlice=lives.slice((livePage-1)*PAGE_SIZE,livePage*PAGE_SIZE);
+  // 首页只预览最近一次
   let liveHtml='';
-  for(let i=0;i<liveSlice.length;i++){
-    const l=liveSlice[i];
-    liveHtml+='<div class="song"><div class="t" onclick="openLive(\''+l.id+'\')"><b>'+esc(l.title||'（未填名称）')+'</b></div><button class="plainbtn sm mut" onclick="openLive(\''+l.id+'\')">详情</button></div>';
+  if(lives.length){
+    const l=lives[0];
+    const lp=(l.photos||[]);
+    const prev=lp.slice(0,3).map(function(src){return '<img src="'+src+'" onclick="showImg(\''+src+'\')">'}).join('');
+    liveHtml='<div class="line"><div class="row" style="justify-content:space-between;gap:8px">'
+      +'<b style="flex:1;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" onclick="openLive(\''+l.id+'\')">'+esc(l.title||'（未填名称）')+'</b>'
+      +'<span class="muted" style="white-space:nowrap">'+esc(dtLabel(l.date,l.time))+'</span></div>'
+      +(prev?'<div class="photo" style="margin-top:6px">'+prev+'</div>':'')
+      +(lp.length>3?'<div><button class="plainbtn xs mut" onclick="openLive(\''+l.id+'\')">查看全部图片（'+lp.length+'）</button></div>':'')
+      +'</div>';
   }
   const now=lives.length?lives[0]:null;
   const heroLine=now?('最近一次 · '+esc(dtLabel(now.date,now.time))+(now.title?' · '+esc(now.title):'')):'';
@@ -632,8 +707,8 @@ function renderFan(){
     +albumBtn
     +'<label class="pill" style="justify-content:center;margin-top:8px;width:calc(100% - 32px);margin-left:16px">上传图片<input type="file" accept="image/*" multiple onchange="ssAddPhotos(this)" style="display:none"></label>'
     +'</div>'
-    +'<div class="block"><div class="row" style="justify-content:space-between"><h2 style="margin:0">已去线下 <span class="muted">'+lives.length+'</span></h2><button class="pill" onclick="newLive()">＋</button></div>'
-    +liveHtml+pager(lives.length,livePage,'setLivePage')+'</div>'
+    +'<div class="block"><div class="row" style="justify-content:space-between"><h2 style="margin:0">已去线下 <span class="muted">'+lives.length+'</span></h2><span class="row" style="gap:8px"><button class="plainbtn sm mut" onclick="renderLiveOverview()">总览</button><button class="pill" onclick="newLive()">＋</button></span></div>'
+    +liveHtml+'</div>'
     +'<div class="block"><div class="row" style="justify-content:space-between"><h2 style="margin:0">歌曲 <span class="muted">'+works.length+'</span></h2><span><button id="favBtn" class="pill" onclick="workTab=workTab===\'fav\'?\'all\':\'fav\';renderFan()">收藏</button> <button class="pill" onclick="editWork(null)">＋</button></span></div>'
     +'<input class="mini" id="workSearch" placeholder="搜索歌曲" oninput="workPage=1;drawWorks()" style="margin-top:8px">'
     +'<div id="works" style="margin-top:6px"></div></div>';
@@ -646,7 +721,8 @@ function openLive(id){
   if(!l){toast('没有这条');return}
   const photos=l.photos||[];
   let ph='';
-  for(let i=0;i<photos.length;i++){ph+='<img src="'+photos[i]+'" onclick="showImg(\''+photos[i]+'\')">'}
+  for(let i=0;i<photos.length;i++){ph+='<div class="lp-cell"><img src="'+photos[i]+'" onclick="showImg(\''+photos[i]+'\')">'
+    +'<button class="cov-del" onclick="delLivePhoto(\''+id+'\','+i+')">×</button></div>'}
   const where=[l.city,l.place].filter(Boolean).join(' · ');
   openSheet('<div class="row" style="justify-content:space-between;align-items:baseline">'
     +'<b style="font-size:17px">'+esc(l.title||'（未填名称）')+'</b>'
@@ -655,7 +731,7 @@ function openLive(id){
     +'<div class="muted" style="margin-top:6px">'+esc(dtLabel(l.date,l.time))+(where?' · '+esc(where):'')+'</div>'
     +'<div style="margin-top:10px">'+(l.summary?esc(l.summary):'')+'</div>'
     +'<div class="row" style="margin-top:10px">'
-    +(ph?'<div class="photo" style="width:100%">'+ph+'</div>':'')
+    +(ph?'<label style="margin-top:10px">图片（'+photos.length+'）</label><div class="photo" style="width:100%">'+ph+'</div>':'')
     +'<label class="pbtn" style="cursor:pointer">＋<input type="file" accept="image/*" multiple onchange="addPhotoTo(\'live\',\''+id+'\',this)" style="display:none"></label>'
     +'</div>'
     +'<div class="row" style="margin-top:14px;justify-content:flex-end"><button class="plainbtn mut" onclick="closeSheet()">关闭</button></div>');
@@ -820,14 +896,16 @@ function delWork(id){
   closeSheet();renderFan();
 }
 function editWork(id){
+  const isNew=!id;
   const w=id?mergedWorks().find(x=>x.id===id):{id:uid('w'),title:'',type:'原唱',date:'',album:'',url:'',covers:[]};
-  window._workId=id||'';
+  window._workId=id||('new-'+uid('w'));
   window._wcovers=(w.covers||[]).slice();
   if(!window._wcovers.length&&COVER_SET[w.title])window._wcovers.push('assets/ss/covers/'+encodeURIComponent(w.title)+'.jpg');
   const curT=w.type||'原唱';
   const allT=TYPE_OPTS.indexOf(curT)>=0?TYPE_OPTS:TYPE_OPTS.concat([curT]);
   const opts=allT.map(t=>'<option '+(curT===t?'selected':'')+'>'+t+'</option>').join('');
-  openSheet('<h3>'+(id?'编辑歌曲':'')+'</h3>'
+  openSheet('<div class="row" style="justify-content:space-between"><h3 style="margin:0">'+(isNew?'新增歌曲':'编辑歌曲')+'</h3>'
+    +'<button class="plainbtn mut" onclick="editWorkCancel()">取消</button></div>'
     +'<label>歌名</label><input id="e_title" value="'+esc(w.title)+'">'
     +'<label>类型</label><select id="e_type">'+opts+'</select>'
     +'<label>发布日期</label><input id="e_year" type="date" value="'+esc(w.date||'')+'">'
@@ -836,11 +914,38 @@ function editWork(id){
     +'<label>封面（可多张，第一张作为列表封面）</label>'
     +'<div class="cov-list" id="e_covers">'+coverPickGrid(window._wcovers||[])+'</div>'
     +'<label class="pill" style="justify-content:center;margin-top:6px">添加封面<input type="file" accept="image/*" multiple onchange="workAddCover(this)" style="display:none"></label>'
-    +'<div class="row" style="margin-top:12px"><button class="pill on" onclick="closeSheet()">完成</button>'+(id?'<button class="pill" onclick="delWork(\''+id+'\')">删除</button>':'')+'</div>');
-  ['e_title','e_type','e_year','e_album','e_url'].forEach(function(k){var el=document.getElementById(k);if(el){el.onchange=function(){saveWork(window._workId||'')};el.onblur=function(){saveWork(window._workId||'')}}});
-  window._workId=id||'';
-  window._wcovers=(w.covers||[]).slice();
-  if(!window._wcovers.length&&COVER_SET[w.title])window._wcovers.push('assets/ss/covers/'+encodeURIComponent(w.title)+'.jpg');
+    +'<div class="row" style="margin-top:16px;gap:10px"><button class="pill on" style="flex:1" onclick="editWorkSave()">完成</button>'
+    +(isNew?'':'<button class="pill" onclick="delWork(\''+id+'\')">删除</button>')+'</div>');
+}
+
+/* 点完成：校验后一次性写入 */
+function editWorkSave(){
+  const el=document.getElementById('e_title');
+  const title=el?el.value.trim():'';
+  if(!title){toast('歌名不能为空');return}
+  const ws=mergedWorks();
+  const data={
+    title:title,
+    type:document.getElementById('e_type').value,
+    date:(document.getElementById('e_year').value||'').trim(),
+    album:document.getElementById('e_album').value.trim(),
+    url:document.getElementById('e_url').value.trim(),
+    covers:(window._wcovers||[]).slice()
+  };
+  const id=window._workId||'';
+  const target=ws.find(function(x){return x.id===id});
+  if(target){Object.assign(target,data);}
+  else{ws.unshift(Object.assign({id:uid('w'),fav:false,quote:''},data));}
+  saveWorks(ws);
+  closeSheet();
+  renderFan();
+  toast('已保存');
+}
+
+/* 取消：什么都不写 */
+function editWorkCancel(){
+  closeSheet();
+  renderFan();
 }
 function saveWork(id,quiet){
   const titleEl=document.getElementById('e_title');
@@ -866,7 +971,6 @@ function coverPickGrid(list){
 function workAddCover(inp){
   pickImages(inp,function(urls){
     window._wcovers=(window._wcovers||[]).concat(urls);
-    saveWork(window._workId||'',true);
     const box=document.getElementById('e_covers');
     if(box)box.innerHTML=coverPickGrid(window._wcovers);
   });
@@ -874,7 +978,6 @@ function workAddCover(inp){
 function workDelCover(i){
   if(!window._wcovers)return;
   window._wcovers.splice(i,1);
-  saveWork(window._workId||'',true);
   const box=document.getElementById('e_covers');
   if(box)box.innerHTML=coverPickGrid(window._wcovers);
 }
@@ -927,15 +1030,41 @@ function pickImages(inp,onDone,opts){
   },max)});
 }
 function addPhotoTo(kind,id,inp){
-  const files=[...inp.files];if(!files.length)return;let left=files.length;
-  files.forEach(f=>compressPhoto(f,data=>{
-    if(kind==='live'){const st=fanState();const o=(st.lives||[]).find(x=>x.id===id);o.photos=(o.photos||[]).concat(data);saveFan(st);renderFan()}
-    else if(kind==='visit'||kind==='report'||kind==='med'){const h=hospStore();const arr=kind==='visit'?h.visits:kind==='report'?h.reports:h.meds;const o=arr.find(x=>x.id===id);o.photos=(o.photos||[]).concat(data);saveHosp(h);renderHospital()}
-    else if(kind==='trip'){const l=trips();const o=l.find(x=>x.id===id);o.photos=(o.photos||[]).concat(data);store.set('trips',l);renderTrip()}
-    else if(kind==='cost'){const l=store.get('costs',[]);const o=l.find(x=>x.id===id);o.photos=(o.photos||[]).concat(data);store.set('costs',l);renderHospital()}
-    else if(kind==='diary'){const l=store.get('diary',[]);const o=l.find(x=>x.id===id);o.photos=(o.photos||[]).concat(data);store.set('diary',l);go(cur,false)}
-    if(--left===0)toast('已添加');
-  }));
+  pickImages(inp,function(list){
+    if(!list.length)return;
+    if(kind==='live'){
+      const st=fanState();st.lives=st.lives||[];
+      const o=st.lives.find(function(x){return x.id===id});
+      if(!o){renderFan();return}
+      o.photos=(o.photos||[]).concat(list);
+      saveFan(st);
+      openLive(id);
+      renderFan();
+    }
+    else if(kind==='visit'){
+      const h=hospStore();h.visits=h.visits||[];
+      const o=h.visits.find(function(x){return x.id===id});if(!o)return;
+      o.photos=(o.photos||[]).concat(list);
+      saveHosp(h);
+      if(window._visitId===id)openVisit(id);
+      renderHospital();
+    }
+    else if(kind==='cost'){
+      const l=store.get('costs',[])||[];
+      const o=l.find(function(x){return x.id===id});if(!o)return;
+      o.photos=(o.photos||[]).concat(list);
+      store.set('costs',l);
+      if(window._costId===id)editCost(id);
+      renderHospital();
+    }
+    else if(kind==='trip'){
+      const l=trips();
+      const o=l.find(function(x){return x.id===id});if(!o)return;
+      o.photos=(o.photos||[]).concat(list);
+      store.set('trips',l);renderTrip();
+    }
+    toast('已添加 '+list.length+' 张');
+  });
 }
 
 
@@ -962,13 +1091,20 @@ function renderFood(){
     ? '<div class="photo" style="margin-top:4px">'+photos.map(function(ph,i){return '<img src="'+ph+'" onclick="openFoodPhoto('+i+')">'}).join('')+'</div>'
     : '';
   $('#pg-food').innerHTML=
-    '<div class="block"><div class="row" style="justify-content:space-between"><input type="date" id="fd_date" value="'+sel+'" onchange="autoSaveFood();window._fd=this.value;loadDay(this.value);renderFood()" style="width:auto"><button class="plainbtn sm mut" onclick="renderFoodOverview()">总览</button></div></div>'
+    '<div class="block"><div class="row" style="justify-content:space-between"><input type="date" id="fd_date" value="'+sel+'" onchange="goFoodDate(this.value)" style="width:auto"><button class="plainbtn sm mut" onclick="renderFoodOverview()">总览</button></div></div>'
     +'<div class="block">'
     +rowHtml
     +'<div class="row" style="margin-top:10px;justify-content:space-between"><span>图片</span>'
     +'<label class="pbtn" style="cursor:pointer">＋<input type="file" accept="image/*" multiple onchange="addFoodPhotos(this)" style="display:none"></label></div>'
     +photoHtml
     +'</div>';
+}
+/* 切换饮食日期：先把当前这天存下来，再加载新的一天，避免覆盖 */
+function goFoodDate(d){
+  autoSaveFood();
+  window._fd=d;
+  loadDay(d);
+  renderFood();
 }
 function autoSaveFood(){
   const sel=window._fd||today();
@@ -1007,6 +1143,7 @@ function loadDay(d){
   const photos=day.filter(function(m){return m.img}).map(function(m){return m.img});
   setFoodRows(rows.length?rows:[{}]);
   setFoodPhotos(photos);
+  window._fd=d;
 }
 function renderFoodOverview(){
   const all=store.get('food',{});
@@ -1037,12 +1174,9 @@ function showImg(src){
 }
 /* 大图返回：如果是从双笙详情/图集点开的，就回去，而不是关掉 */
 function imgBack(){
-  if(window._ssPhotoId && window._photoImgOpen){
-    window._photoImgOpen=false;
-    openSsPhoto(window._ssPhotoId,window._photoFrom);
-    return;
-  }
-  if(window._photoFrom==='album'||window._layer==='album'){openSsAlbum();return}
+  if(window._ssImgbg){window._ssImgbg=false;ssImgBack();return}
+  if(window._ssPageState==='photo'){ssRenderPhoto(window._ssNowId);return}
+  if(window._ssPageState==='album'){ssRenderAlbum();return}
   closeSheet();
 }
 
@@ -1061,8 +1195,8 @@ function renderBody(){
     +'<div><label>睡前（kg）</label><input class="mini" id="w_pm" type="number" step="0.1" inputmode="decimal" value="'+(cur.pm!=null?cur.pm:'')+'" onchange="saveWeight()" onblur="saveWeight()"></div>'
     +'</div>'
     +''
-    +'<div class="two"><div><label>入睡</label><input class="mini" id="s_bed" type="time" value="'+(sl.bed||'')+'" onchange="saveSleep()" onblur="saveSleep()"></div>'
-    +'<div><label>苏醒</label><input class="mini" id="s_wake" type="time" value="'+(sl.wake||'')+'" onchange="saveSleep()" onblur="saveSleep()"></div></div>'
+    +'<div class="two" style="margin-top:10px"><div><label>入睡（时）</label><input class="mini" id="s_bed" type="time" value="'+(sl.bed||'')+'" onchange="saveSleep()" onblur="saveSleep()"></div>'
+    +'<div><label>苏醒（时）</label><input class="mini" id="s_wake" type="time" value="'+(sl.wake||'')+'" onchange="saveSleep()" onblur="saveSleep()"></div></div>'
     +'</div>'
     +'<div class="block"><h2 style="margin:0 0 6px">曲线</h2>'
     +'<div class="legend" id="legend">'
@@ -1233,9 +1367,9 @@ function openVisit(id){
   let ph='';
   for(let k=0;k<(v.photos||[]).length;k++){ph+='<img src="'+v.photos[k]+'">'}
   openSheet('<div class="row" style="justify-content:space-between"><h3 style="margin:0">就诊</h3><button class="plainbtn mut" onclick="closeSheet()">关闭</button></div>'
-    +'<div class="two" style="margin-top:8px"><div><label>日期</label><input id="v_date" type="date" value="'+esc(v.date||'')+'"></div>'
+    +'<div class="two" style="margin-top:8px;align-items:end"><div><label>日期</label><input id="v_date" type="date" value="'+esc(v.date||'')+'"></div>'
     +'<div><label>时间</label><input id="v_time" type="time" value="'+esc(v.time||'')+'"></div></div>'
-    +'<div class="two"><div><label>医院</label><input id="v_hospital" value="'+esc(v.hospital||'')+'"></div>'
+    +'<div class="two" style="align-items:end"><div><label>医院</label><input id="v_hospital" value="'+esc(v.hospital||'')+'"></div>'
     +'<div><label>科室</label><input id="v_dept" value="'+esc(v.dept||'')+'"></div></div>'
     +'<label>原因</label><textarea id="v_reason" style="min-height:56px">'+esc(v.reason||'')+'</textarea>'
     +'<label>结论</label><textarea id="v_result" style="min-height:56px">'+esc(v.result||'')+'</textarea>'
@@ -1290,8 +1424,30 @@ function costBlockHtml(){
   }
   return '<div class="block"><div class="row" style="justify-content:space-between"><h2 style="margin:0">花费</h2><button class="pill" onclick="addCost()">＋</button></div>'
     +'<div class="row" style="justify-content:space-around;text-align:center;margin-top:6px"><div><div class="big">¥'+totalPay.toFixed(2)+'</div><div class="muted">实付合计</div></div><div><div class="big">¥'+totalIns.toFixed(2)+'</div><div class="muted">医保报销合计</div></div></div>'
-    +'<input type="date" id="cd_date" value="'+sel+'" onchange="window._cd=this.value;renderHospital()" style="width:auto;margin-top:10px">'
+    +'<div class="row" style="margin-top:10px;gap:10px"><input type="date" id="cd_date" value="'+sel+'" onchange="window._cd=this.value;renderHospital()" style="width:auto;flex:1"><button class="plainbtn sm mut" onclick="renderCostOverview()">总览</button></div>'
     +list+'</div>';
+}
+
+/* 花费总览：按日期倒序列出每笔的日期 / 自付 / 报销，点一行看详情 */
+function renderCostOverview(){
+  const costs=(store.get('costs',[])||[]).slice()
+    .sort(function(a,b){return (b.date||'').localeCompare(a.date||'')});
+  const totalPay=costs.reduce(function(n,c){return n+(Number(c.pay)||0)},0);
+  const totalIns=costs.reduce(function(n,c){return n+(Number(c.ins)||0)},0);
+  let rows='';
+  costs.forEach(function(c){
+    rows+='<div class="line" style="cursor:pointer" onclick="editCost(\''+c.id+'\')"><div class="row" style="justify-content:space-between;gap:8px">'
+      +'<span class="muted" style="flex:1">'+esc(c.date||'')+'</span>'
+      +'<span style="text-align:right;min-width:84px">¥'+(Number(c.pay)||0).toFixed(2)+'</span>'
+      +'<span class="muted" style="text-align:right;min-width:84px">¥'+(Number(c.ins)||0).toFixed(2)+'</span>'
+      +'</div></div>';
+  });
+  $('#pg-hospital').innerHTML='<div class="pagebar"><button class="plainbtn sm" onclick="renderHospital()">‹ 返回</button><b>花费总览</b><span style="width:56px"></span></div>'
+    +'<div class="block">'
+    +'<div class="row" style="justify-content:space-between;font-size:12px;color:var(--muted);padding-bottom:6px;border-bottom:1px solid var(--line-soft)"><span style="flex:1">日期</span><span style="text-align:right;min-width:84px">自付</span><span style="text-align:right;min-width:84px">报销</span></div>'
+    +(rows||'')
+    +'</div>'
+    +'<div class="block"><div class="row" style="justify-content:space-around;text-align:center"><div><div class="big">¥'+totalPay.toFixed(2)+'</div><div class="muted">合计自付</div></div><div><div class="big">¥'+totalIns.toFixed(2)+'</div><div class="muted">合计报销</div></div></div></div>';
 }
 function addCost(){
   const l=store.get('costs',[])||[];
@@ -1307,9 +1463,9 @@ function editCost(id){
   window._costId=id;window._tmpPhotos=(c.photos||[]).slice();
   let ph=(c.photos||[]).map(function(p){return '<img src="'+p+'">'}).join('');
   openSheet('<div class="row" style="justify-content:space-between"><h3 style="margin:0">花费</h3><button class="plainbtn mut" onclick="closeSheet()">关闭</button></div>'
-    +'<div class="two" style="margin-top:8px"><div><label>日期</label><input id="c_date" type="date" value="'+esc(c.date||today())+'"></div>'
+    +'<div class="two" style="margin-top:8px;align-items:end"><div><label>日期</label><input id="c_date" type="date" value="'+esc(c.date||today())+'"></div>'
     +'<div><label>项目</label><input id="c_item" value="'+esc(c.item||'')+'"></div></div>'
-    +'<div class="two"><div><label>自付</label><input id="c_pay" type="number" step="0.01" inputmode="decimal" value="'+(c.pay!=null?c.pay:'')+'"></div>'
+    +'<div class="two" style="align-items:end"><div><label>自付</label><input id="c_pay" type="number" step="0.01" inputmode="decimal" value="'+(c.pay!=null?c.pay:'')+'"></div>'
     +'<div><label>报销</label><input id="c_ins" type="number" step="0.01" inputmode="decimal" value="'+(c.ins!=null?c.ins:'')+'"></div></div>'
     +'<label>图片</label><div class="photo" id="tmp_photos">'+ph+'</div>'
     +'<label class="pill" style="justify-content:center;margin-top:6px">添加图片<input type="file" accept="image/*" multiple onchange="pickTempCost(this)" style="display:none"></label>');
@@ -1346,8 +1502,8 @@ const marks=()=>store.get('tripMarks',{});
 function renderTrip(){
   const list=trips().slice().sort(function(a,b){return (b.start||'').localeCompare(a.start||'')});
   $('#pg-trip').innerHTML=
-    '<div class="block"><div class="row" style="justify-content:space-between"><h2 style="margin:0 0 6px">去过的地方</h2><button class="plainbtn sm mut" onclick="openBigMap()">放大</button></div><div id="cnmap">'+chinaMapSvg()+'</div>'
-    +'<div class="muted" style="font-size:11px;margin-top:6px">灰色未去过 · 红色去过 · 紫色下次</div></div>'
+    '<div class="block"><h2 style="margin:0 0 6px">去过的地方</h2><div id="cnmap" class="mapbox">'+chinaMapSvg()+'</div>'
+    +'<div class="muted" style="font-size:11px;margin-top:6px">灰色未去 红色已去 紫色将去</div></div>'
     +'<div class="block"><div class="row" style="justify-content:space-between"><h2 style="margin:0">总览 <span class="muted">'+list.length+'</span></h2><button class="pill" onclick="newTrip()">＋</button></div>'
     +list.map(function(t){
         const score=(t.score!=null?t.score+'分':'—');
@@ -1358,6 +1514,7 @@ function renderTrip(){
           +'<span class="muted" style="white-space:nowrap">'+score+'</span></div></div>';
       }).join('')
     +'</div>';
+  bindMapZoom();
 }
 
 function provShort(name){
@@ -1422,14 +1579,119 @@ function chinaMapSvg(){
   return '<svg viewBox="0 0 '+W+' '+H+'" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" style="display:block;background:transparent;touch-action:manipulation" onclick="mapClick(event)">'+paths+'</svg>';
 }
 
+
+/* ---------- 地图缩放：单指拖动 / 双指缩放 / 双击放大，只影响地图 ---------- */
+let _mapScale=1,_mapX=0,_mapY=0;
+function mapApply(){
+  const svg=document.querySelector('#cnmap svg');
+  if(!svg)return;
+  svg.style.transformOrigin='50% 50%';
+  svg.style.transform='translate('+_mapX+'px,'+_mapY+'px) scale('+_mapScale+')';
+}
+function bindMapZoom(){
+  const box=document.getElementById('cnmap');
+  if(!box||box._bound)return;
+  box._bound=true;
+  _mapScale=1;_mapX=0;_mapY=0;
+  mapApply();
+
+  let mode=null;           // 'pan' | 'pinch'
+  let startDist=0,startScale=1;
+  let sx=0,sy=0,bx=0,by=0;
+  let lastTap=0,moved=false;
+
+  function ratio(t){
+    return Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
+  }
+  function clamp(){
+    const r=box.getBoundingClientRect();
+    // 限制拖动，别把地图拖飞
+    const maxX=Math.max(0,(r.width*(_mapScale-1))/2);
+    const maxY=Math.max(0,(r.height*(_mapScale-1))/2);
+    _mapX=Math.min(maxX,Math.max(-maxX,_mapX));
+    _mapY=Math.min(maxY,Math.max(-maxY,_mapY));
+  }
+
+  box.addEventListener('touchstart',function(e){
+    if(e.touches.length===1){
+      mode='pan';moved=false;
+      sx=e.touches[0].clientX;sy=e.touches[0].clientY;
+      bx=_mapX;by=_mapY;
+    }else if(e.touches.length===2){
+      mode='pinch';
+      startDist=ratio(e.touches);
+      startScale=_mapScale;
+    }
+  },{passive:true});
+
+  box.addEventListener('touchmove',function(e){
+    if(mode==='pan'&&e.touches.length===1&&_mapScale>1){
+      e.preventDefault();
+      moved=true;
+      _mapX=bx+(e.touches[0].clientX-sx);
+      _mapY=by+(e.touches[0].clientY-sy);
+      clamp();mapApply();
+    }else if(mode==='pinch'&&e.touches.length===2){
+      e.preventDefault();
+      moved=true;
+      const r=ratio(e.touches);
+      if(startDist){
+        _mapScale=Math.min(8,Math.max(1,startScale*r/startDist));
+        if(_mapScale===1){_mapX=0;_mapY=0}
+        mapApply();
+      }
+    }
+  },{passive:false});
+
+  box.addEventListener('touchend',function(e){
+    if(mode==='pinch'&&e.touches.length<2)mode=null;
+    if(mode==='pan'&&e.touches.length===0){
+      // 没拖动 = 当作点击
+      if(!moved){
+        const now=Date.now();
+        if(now-lastTap<300){
+          _mapScale=_mapScale>1?1:2.5;
+          if(_mapScale===1){_mapX=0;_mapY=0}
+          mapApply();
+          lastTap=0;
+        }else{
+          lastTap=now;
+          handleMapTap(e.changedTouches[0]);
+        }
+      }
+      mode=null;
+    }
+  },{passive:true});
+
+  // 桌面端滚轮
+  box.addEventListener('wheel',function(e){
+    e.preventDefault();
+    _mapScale=Math.min(8,Math.max(1,_mapScale*(e.deltaY<0?1.15:0.87)));
+    if(_mapScale===1){_mapX=0;_mapY=0}
+    mapApply();
+  },{passive:false});
+}
+
+/* 点击省份（缩放后仍能点中） */
+function handleMapTap(touch){
+  const el=document.elementFromPoint(touch.clientX,touch.clientY);
+  if(!el)return;
+  const path=el.closest?el.closest('path.prov'):null;
+  if(!path)return;
+  const pv=path.getAttribute('data-p');
+  const l=trips().filter(function(t){return provinceOf(t)===pv}).sort(function(a,b){return (b.start||'').localeCompare(a.start||'')});
+  if(!l.length){toast(pv+' 还没有记录');return}
+  openProvince(pv,l[0].id);
+}
 function openBigMap(){
   window._keepFull=true;
   $('#sheet').classList.add('full');
   openSheet('<div class="row" style="justify-content:space-between"><b style="font-size:16px">去过的地方</b><button class="plainbtn mut" onclick="closeSheet()">关闭</button></div>'
     +'<div style="margin-top:10px;height:calc(100dvh - 120px);display:flex;align-items:center;justify-content:center">'+chinaMapSvg()+'</div>'
-    +'<div class="muted" style="font-size:11px;text-align:center;margin-top:6px">灰色未去过 · 红色去过 · 紫色下次</div>');
+    +'<div class="muted" style="font-size:11px;text-align:center;margin-top:6px">灰色未去 红色已去 紫色将去</div>');
 }
 function mapClick(e){
+  if(_mapScale>1&&!e.pointerType)return;
   const el=e.target.closest('path.prov');if(!el)return;
   const pv=el.getAttribute('data-p');
   const l=trips().filter(function(t){return provinceOf(t)===pv}).sort(function(a,b){return (b.start||'').localeCompare(a.start||'')});
@@ -1447,6 +1709,7 @@ function openProvince(pv,focusId){
     window._tripDraftMode=false;
   }
   window._prov=pv;window._tripId=t.id;
+  window._tripDraft=t;
   window._keepFull=true;
   $('#sheet').classList.add('full');
   openSheet('<div class="row" style="justify-content:space-between"><b id="tp_head" style="font-size:16px">'+esc(pv)+(t.city?' · '+esc(t.city):'')+'</b><button class="plainbtn mut" onclick="closeSheet()">关闭</button></div>'
@@ -1464,16 +1727,21 @@ function openProvince(pv,focusId){
 }
 function ensureTrip(){
   let l=trips();
-  let t=l.find(function(x){return x.id===window._tripId});
+  let t=window._tripId?l.find(function(x){return x.id===window._tripId}):null;
   if(t)return t;
-  // 草稿还没有落地：只有在填了省份/城市时才创建
+  // 草稿尚未入库：只要页面上填了任何东西，就建一条真实记录
+  const d=window._tripDraft||{};
   const pvEl=document.getElementById('tp_prov'),ctEl=document.getElementById('tp_city');
-  const pv=pvEl?pvEl.value:(window._prov||'');
-  const ct=ctEl?ctEl.value.trim():'';
-  if(!pv&&!ct)return null;
-  t={id:uid('t'),province:pv,city:ct,start:today(),end:today(),itinerary:'',food:'',transport:'',tickets:'',notes:'',photos:[],score:null,idea:'',comments:[]};
+  const pv=pvEl?pvEl.value:(d.province||window._prov||'');
+  const ct=ctEl?ctEl.value.trim():(d.city||'');
+  const hasAny=!!(pv||ct||d.itinerary||d.food||d.transport||d.notes);
+  if(!hasAny)return null;
+  t={id:uid('t'),province:pv,city:ct,
+     start:d.start||today(),end:d.end||today(),
+     itinerary:d.itinerary||'',food:d.food||'',transport:d.transport||'',
+     tickets:'',notes:d.notes||'',photos:(d.photos||[]).slice(),score:null,idea:'',comments:[]};
   l.push(t);saveTrips(l);
-  window._tripId=t.id;window._tripDraftMode=false;
+  window._tripId=t.id;window._tripDraftMode=false;window._tripDraft=null;
   return t;
 }
 function saveTripMeta(){
@@ -1527,7 +1795,14 @@ function tripPlanHtml(t){
 }
 function savePlanField(id){
   const el=document.getElementById(id);if(!el)return;
-  const t=ensureTrip();if(!t)return;
+  const val=el.value;
+  const draft=window._tripDraft||(window._tripDraft={});
+  if(id==='tp_itin')draft.itinerary=val;
+  if(id==='tp_food')draft.food=val;
+  if(id==='tp_tr')draft.transport=val;
+  if(id==='tp_notes')draft.notes=val;
+  const t=ensureTrip();
+  if(!t)return;
   const l=trips();
   if(id==='tp_itin')t.itinerary=el.value;
   if(id==='tp_food')t.food=el.value;
@@ -1558,12 +1833,14 @@ function tripPackHtml(id){
   let h='<div style="margin-top:10px">';
   pk.forEach(function(g,gi){
     h+='<div class="muted" style="font-size:12px;margin-top:8px">'+(g.t==='自己加的'?'额外物品':esc(g.t))+'</div>';
+    h+='<div class="pack-grid">';
     g.items.forEach(function(it,ii){
       const key='pack#'+gi+'#'+ii;
       const extra=(g.t==='额外物品');
-      h+='<label class="row" style="gap:8px;padding:4px 0"><input type="checkbox" '+(m[key]?'checked':'')+' onchange="tripCheck(\''+id+'\',\''+key+'\',this.checked)" style="width:18px;height:18px;accent-color:var(--accent)"><span style="flex:1">'+esc(it)+'</span>'
-        +(extra?'<button class="plainbtn xs mut" onclick="delPackItem(\''+id+'\','+gi+','+ii+')">删除</button>':'')+'</label>';
+      h+='<label class="pack-cell"><input type="checkbox" '+(m[key]?'checked':'')+' onchange="tripCheck(\''+id+'\',\''+key+'\',this.checked)" style="width:18px;height:18px;accent-color:var(--accent)"><span class="pack-txt">'+esc(it)+'</span>'
+        +(extra?'<button class="plainbtn xs mut" onclick="delPackItem(\''+id+'\','+gi+','+ii+')">删</button>':'')+'</label>';
     });
+    h+='</div>';
   });
   h+='</div><div class="row" style="margin-top:8px"><input id="pack_new" placeholder="添加额外物品" style="flex:1"><button class="pill" onclick="addPackItem(\''+id+'\')">添加</button></div>';
   return h;
@@ -1634,7 +1911,17 @@ function tripScoreHtml(t){
     +'<label class="pill" style="justify-content:center;margin-top:6px">添加图片<input type="file" accept="image/*" multiple onchange="pickTempThenSave()" style="display:none"></label></div>';
 }
 function saveScore(){
-  const l=trips();const t=l.find(function(x){return x.id===window._tripId});if(!t)return;
+  let t=ensureTrip();
+  if(!t){
+    const s0=document.getElementById('sc_score'),i0=document.getElementById('sc_idea');
+    if(!s0&&!i0)return;
+    if(!((s0&&s0.value)||(i0&&i0.value.trim())))return;
+    const l0=trips();
+    t={id:uid('t'),province:window._prov||'',city:'',start:today(),end:today(),itinerary:'',food:'',transport:'',tickets:'',notes:'',photos:[],score:null,idea:'',comments:[]};
+    l0.push(t);saveTrips(l0);
+    window._tripId=t.id;window._tripDraftMode=false;
+  }
+  const l=trips();
   const s=document.getElementById('sc_score');const i=document.getElementById('sc_idea');
   if(s)t.score=(s.value===''?null:+s.value);
   if(i)t.idea=i.value.trim();
@@ -1860,6 +2147,24 @@ const R={today:renderToday,fan:renderFan,food:renderFood,body:renderBody,hospita
   if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cur)go(cur)});
+
+/* 已去线下总览：所有场次，每行日期 + 名称 + 张数，点开详情 */
+function renderLiveOverview(){
+  const lives=(fanState().lives||[]).slice()
+    .sort(function(a,b){return ((b.date||'')+(b.time||'')).localeCompare((a.date||'')+(a.time||''))});
+  let rows='';
+  lives.forEach(function(l){
+    const n=(l.photos||[]).length;
+    rows+='<div class="line" style="cursor:pointer" onclick="openLive(\''+l.id+'\')">'
+      +'<div class="row" style="justify-content:space-between;gap:8px">'
+      +'<span class="muted" style="white-space:nowrap">'+esc(dtLabel(l.date,l.time))+'</span>'
+      +'<b style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right">'+esc(l.title||'（未填名称）')+'</b>'
+      +'<span class="muted" style="white-space:nowrap">'+(n?(n+' 图'):'—')+'</span>'
+      +'</div></div>';
+  });
+  $('#pg-fan').innerHTML='<div class="pagebar"><button class="plainbtn sm" onclick="renderFan()">‹ 返回</button><b>线下总览</b><span style="width:56px"></span></div>'
+    +'<div class="block">'+(rows||'')+'</div>';
+}
 function newLive(){editLive(null)}
 function editLive(id){
   let l=null;
@@ -1893,6 +2198,17 @@ function saveLiveNew(id){
   }
   saveFan(st);
   if(cur==='fan')renderFan();
+}
+function delLivePhoto(id,i){
+  if(!confirm('删除这张图片？'))return;
+  const st=fanState();
+  const l=(st.lives||[]).find(function(x){return x.id===id});
+  if(!l||!l.photos)return;
+  l.photos.splice(i,1);
+  saveFan(st);
+  openLive(id);
+  renderFan();
+  toast('已删除');
 }
 function delLive(id){
   if(!confirm('删除这条？'))return;
