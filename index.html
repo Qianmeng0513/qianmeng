@@ -229,6 +229,10 @@ input.mini{padding:8px 10px;font-size:15px}
 /* ---------- 今日：饮食缩略图 ---------- */
 .thumb-row{display:flex;gap:6px;margin-top:6px;overflow-x:auto}
 .thumb-row img{width:56px;height:56px;flex:0 0 56px;object-fit:cover;border-radius:8px;border:1px solid var(--line);cursor:pointer}
+
+/* ---------- 存储用量条 ---------- */
+.bar{height:6px;border-radius:3px;background:var(--line-soft);overflow:hidden;margin:8px 0 4px}
+.bar i{display:block;height:100%;background:var(--accent);border-radius:3px;transition:width .3s}
 </style>
 </head>
 <body>
@@ -250,6 +254,225 @@ const store={
   putAll(o){Object.keys(o).forEach(k=>store.set(k,o[k]))}
 };
 let COVER_SET={};
+
+/* ================= 照片仓库（IndexedDB） ================= */
+const PIC_DB='kong_pics', PIC_STORE='pics';
+let _picDB=null, _picOpening=null;
+const _picURL={};          // id -> objectURL 缓存
+const _picBlob={};         // id -> Blob 缓存
+
+function picOpen(){
+  if(_picDB)return Promise.resolve(_picDB);
+  if(_picOpening)return _picOpening;
+  _picOpening=new Promise(function(resolve){
+    if(!window.indexedDB){resolve(null);return}
+    let req;
+    try{req=indexedDB.open(PIC_DB,1)}catch(e){resolve(null);return}
+    req.onupgradeneeded=function(){
+      const db=req.result;
+      if(!db.objectStoreNames.contains(PIC_STORE))db.createObjectStore(PIC_STORE);
+    };
+    req.onsuccess=function(){_picDB=req.result;resolve(_picDB)};
+    req.onerror=function(){resolve(null)};
+    setTimeout(function(){if(!_picDB)resolve(null)},3000);
+  });
+  return _picOpening;
+}
+
+/* 存一张照片，返回 id */
+function picSaveBlob(blob,id){
+  return picOpen().then(function(db){
+    if(!db)return null;
+    const key=id||('p_'+Date.now().toString(36)+Math.random().toString(36).slice(2,8));
+    return new Promise(function(resolve){
+      const tx=db.transaction(PIC_STORE,'readwrite');
+      tx.objectStore(PIC_STORE).put(blob,key);
+      tx.oncomplete=function(){resolve(key)};
+      tx.onerror=function(){resolve(null)};
+      tx.onabort=function(){resolve(null)};
+    });
+  });
+}
+
+/* 取 Blob */
+function picGetBlob(id){
+  if(_picBlob[id])return Promise.resolve(_picBlob[id]);
+  return picOpen().then(function(db){
+    if(!db)return null;
+    return new Promise(function(resolve){
+      const tx=db.transaction(PIC_STORE,'readonly');
+      const rq=tx.objectStore(PIC_STORE).get(id);
+      rq.onsuccess=function(){
+        const v=rq.result||null;
+        if(v)_picBlob[id]=v;
+        resolve(v);
+      };
+      rq.onerror=function(){resolve(null)};
+    });
+  });
+}
+
+/* 删除 */
+function picDel(id){
+  delete _picURL[id];delete _picBlob[id];
+  return picOpen().then(function(db){
+    if(!db)return;
+    const tx=db.transaction(PIC_STORE,'readwrite');
+    tx.objectStore(PIC_STORE).delete(id);
+  });
+}
+
+/* 统计 */
+function picStats(){
+  return picOpen().then(function(db){
+    if(!db)return {count:0,bytes:0};
+    return new Promise(function(resolve){
+      const tx=db.transaction(PIC_STORE,'readonly');
+      const store=tx.objectStore(PIC_STORE);
+      const rq=store.openCursor();
+      let count=0,bytes=0;
+      rq.onsuccess=function(){
+        const cur=rq.result;
+        if(cur){count++;if(cur.value&&cur.value.size)bytes+=cur.value.size;cur.continue()}
+        else resolve({count:count,bytes:bytes});
+      };
+      rq.onerror=function(){resolve({count:0,bytes:0})};
+    });
+  });
+}
+
+/* 把 base64 dataURL 转成 Blob */
+function dataURLtoBlob(dataURL){
+  try{
+    const parts=String(dataURL).split(',');
+    const mime=(parts[0].match(/:(.*?);/)||[])[1]||'image/jpeg';
+    const bin=atob(parts[1]);
+    const len=bin.length;
+    const u8=new Uint8Array(len);
+    for(let i=0;i<len;i++)u8[i]=bin.charCodeAt(i);
+    return new Blob([u8],{type:mime});
+  }catch(e){return null}
+}
+
+/* 统一：给一个可能是 id、也可能是老 dataURL/资源路径 的值，返回可用于 <img src> 的地址 */
+function imgSrc(v){
+  if(!v)return '';
+  if(typeof v!=='string')return '';
+  if(v.indexOf('data:')===0)return v;                  // 老数据，直接用
+  if(v.indexOf('assets/')===0||v.indexOf('http')===0)return v; // 静态资源
+  // 其余当作照片 id
+  if(_picURL[v])return _picURL[v];
+  _picURL[v]='';
+  picGetBlob(v).then(function(blob){
+    if(!blob)return;
+    const url=URL.createObjectURL(blob);
+    _picURL[v]=url;
+    // 通知页面把占位换成真图
+    document.querySelectorAll('img[data-pic="'+v+'"]').forEach(function(img){img.src=url});
+  });
+  return '';                                            // 先占位
+}
+
+/* 生成 <img>：优先同步拿得到就用，拿不到就用 data-pic 占位等异步填充 */
+function picImg(v,attrs){
+  const src=imgSrc(v);
+  const a=attrs||'';
+  if(src)return '<img src="'+src+'" '+a+'>';
+  if(!v)return '';
+  return '<img data-pic="'+v+'" '+a+'>';
+}
+
+/* 把一段 HTML 里所有 data-pic 占位异步填上 */
+function fillPics(root){
+  const el=root||document;
+  el.querySelectorAll('img[data-pic]').forEach(function(img){
+    const id=img.getAttribute('data-pic');
+    if(!id||img.dataset.filled==='1')return;
+    img.dataset.filled='1';
+    picGetBlob(id).then(function(blob){
+      if(!blob)return;
+      const url=_picURL[id]||URL.createObjectURL(blob);
+      _picURL[id]=url;
+      img.src=url;
+    });
+  });
+}
+/* ================= 老照片迁移：base64 → IndexedDB ================= */
+/* 把对象里所有 "data:image/..." 字符串换成照片 id */
+function migratePicsIn(obj,map){
+  if(!obj)return obj;
+  if(Array.isArray(obj)){
+    for(let i=0;i<obj.length;i++){
+      if(typeof obj[i]==='string'&&obj[i].indexOf('data:image/')===0){
+        if(map[obj[i]])obj[i]=map[obj[i]];
+      }else if(obj[i]&&typeof obj[i]==='object'){
+        migratePicsIn(obj[i],map);
+      }
+    }
+    return obj;
+  }
+  if(typeof obj==='object'){
+    Object.keys(obj).forEach(function(k){
+      const v=obj[k];
+      if(typeof v==='string'&&v.indexOf('data:image/')===0){
+        if(map[v])obj[k]=map[v];
+      }else if(v&&typeof v==='object'){
+        migratePicsIn(v,map);
+      }
+    });
+  }
+  return obj;
+}
+
+/* 收集所有 base64 */
+function collectPics(obj,out){
+  if(!obj)return out;
+  if(Array.isArray(obj)){obj.forEach(function(x){collectPics(x,out)});return out}
+  if(typeof obj==='object'){
+    Object.keys(obj).forEach(function(k){
+      const v=obj[k];
+      if(typeof v==='string'&&v.indexOf('data:image/')===0)out[v]=1;
+      else if(v&&typeof v==='object')collectPics(v,out);
+    });
+  }
+  return out;
+}
+
+async function migratePics(){
+  const db=await picOpen();
+  if(!db)return {ok:false,reason:'no-idb'};
+  // 所有业务键
+  const keys=['ssphotos','fan','food','diary','trips','costs','hosp','profile'];
+  let all={};
+  keys.forEach(function(k){
+    const v=store.get(k,null);
+    if(v)all[k]=v;
+  });
+  const found=collectPics(all,{});
+  const list=Object.keys(found);
+  if(!list.length)return {ok:true,moved:0};
+
+  // 先写库，拿到映射
+  const map={};
+  for(let i=0;i<list.length;i++){
+    const dataURL=list[i];
+    const blob=dataURLtoBlob(dataURL);
+    if(!blob)continue;
+    const id=await picSaveBlob(blob);
+    if(id)map[dataURL]=id;
+  }
+  if(!Object.keys(map).length)return {ok:false,reason:'save-failed'};
+
+  // 再改业务数据
+  keys.forEach(function(k){
+    if(!all[k])return;
+    const changed=migratePicsIn(all[k],map);
+    store.set(k,changed);
+  });
+  return {ok:true,moved:Object.keys(map).length};
+}
+
+
 const pad=n=>String(n).padStart(2,'0');
 const ymd=(d=new Date())=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const today=()=>ymd();
@@ -431,7 +654,7 @@ function foodTeaser(){
   if(!texts.length&&!imgs.length)return '';
   let html='';
   if(texts.length)html+='<div class="line-preview" style="white-space:normal;cursor:pointer" onclick="go(&quot;food&quot;)">'+esc(texts.join(' · '))+'</div>';
-  if(imgs.length)html+='<div class="thumb-row">'+imgs.slice(0,4).map(function(src){return '<img src="'+src+'" onclick="showImg(\''+src+'\')">'}).join('')+'</div>';
+  if(imgs.length)html+='<div class="thumb-row">'+imgs.slice(0,4).map(function(src){return picImg(src,'onclick="showImg(\''+src+'\')"')}).join('')+'</div>';
   return html;
 }
 
@@ -511,7 +734,7 @@ function ssRenderAlbum(){
     const cn=(ph.comments||[]).length;
     const on=window._ssSel&&window._ssSel[ph.id];
     grid+='<div class="ss-ph'+(on?' sel':'')+'" data-id="'+ph.id+'">'
-      +'<img src="'+ph.src+'" alt="" loading="lazy">'
+      +picImg(ph.src,'alt="" loading="lazy"')
       +(cn?'<span class="ss-ph-c">💬 '+cn+'</span>':'')
       +'<span class="ss-ph-ck">'+(on?'✓':'')+'</span>'
       +'</div>';
@@ -560,7 +783,7 @@ function ssRenderPhoto(id){
     +'<b>'+(ph.date||'')+'</b>'
     +'<button class="plainbtn sm" style="color:var(--danger)" onclick="delSsPhotoNow()">删除</button></div>'
     +'<div id="ssphoto_detail" class="detail-wrap">'
-    +'<img src="'+ph.src+'" style="width:100%;border-radius:14px;margin-top:8px" onclick="ssShowPhotoImg(\''+ph.src+'\')">'
+    +picImg(ph.src,'style="width:100%;border-radius:14px;margin-top:8px" onclick="ssShowPhotoImg(\''+ph.src+'\')"')
     +'<label>评论'+((ph.comments||[]).length?'（'+ph.comments.length+'）':'')+'</label>'
     +cm
     +'<div class="row" style="margin-top:8px"><input id="ss_cmt" placeholder="写评论" style="flex:1"><button class="pill" onclick="addSsComment()">添加</button></div>'
@@ -674,7 +897,7 @@ function renderFan(){
   if(lives.length){
     const l=lives[0];
     const lp=(l.photos||[]);
-    const prev=lp.slice(0,3).map(function(src){return '<img src="'+src+'" onclick="showImg(\''+src+'\')">'}).join('');
+    const prev=lp.slice(0,3).map(function(src){return picImg(src,'onclick="showImg(\''+src+'\')"')}).join('');
     liveHtml='<div class="line"><div class="row" style="justify-content:space-between;gap:8px">'
       +'<b style="flex:1;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" onclick="openLive(\''+l.id+'\')">'+esc(l.title||'（未填名称）')+'</b>'
       +'<span class="muted" style="white-space:nowrap">'+esc(dtLabel(l.date,l.time))+'</span></div>'
@@ -692,7 +915,7 @@ function renderFan(){
     const ph=shown[k];
     const cn=(ph.comments||[]).length;
     ssGrid+='<div class="ss-ph">'
-      +'<img src="'+ph.src+'" alt="" loading="lazy" onclick="openSsAlbum(\''+ph.id+'\')">'
+      +picImg(ph.src,'alt="" loading="lazy" onclick="openSsAlbum(\''+ph.id+'\')"')
       +(cn?'<span class="ss-ph-c">💬 '+cn+'</span>':'')+'</div>';
   }
   const moreCount=photos.length;
@@ -715,13 +938,14 @@ function renderFan(){
   var fb=document.getElementById('favBtn');
   if(fb)fb.classList.toggle('fav-on',workTab==='fav');
   drawWorks();
+  fillPics(document);
 }
 function openLive(id){
   const l=(fanState().lives||[]).find(function(x){return x.id===id});
   if(!l){toast('没有这条');return}
   const photos=l.photos||[];
   let ph='';
-  for(let i=0;i<photos.length;i++){ph+='<div class="lp-cell"><img src="'+photos[i]+'" onclick="showImg(\''+photos[i]+'\')">'
+  for(let i=0;i<photos.length;i++){ph+='<div class="lp-cell">'+picImg(photos[i],'onclick="showImg(\''+photos[i]+'\')"')
     +'<button class="cov-del" onclick="delLivePhoto(\''+id+'\','+i+')">×</button></div>'}
   const where=[l.city,l.place].filter(Boolean).join(' · ');
   openSheet('<div class="row" style="justify-content:space-between;align-items:baseline">'
@@ -775,7 +999,7 @@ function workRows(list){
     const cv=covList.length?covList[0]:'';
     html+='<div class="song">'
       +'<span class="favstar'+(isFav(w)?' on':'')+'" onclick="event.stopPropagation();toggleFavQuick(\''+w.id+'\',this)">'+(isFav(w)?'★':'☆')+'</span>'
-      +(cv?'<img class="cov" src="'+cv+'" alt="" loading="lazy" onerror="this.style.display=\'none\'" onclick="openSong(\''+w.id+'\')">':'')
+      +(cv?picImg(cv,'class="cov" alt="" loading="lazy" onerror="this.style.display=\'none\'" onclick="openSong(\''+w.id+'\')"'):'')
       +'<div class="t" onclick="openSong(\''+w.id+'\')" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis"><b>'+esc(w.title)+'</b>'
       +(last?'<span class="muted" style="margin-left:6px">'+esc(shortText(last,16))+'</span>':'')+'</div>'
       +(w.date?'<span class="song-date">'+esc(String(w.date).slice(0,7))+'</span>':'')
@@ -962,7 +1186,7 @@ function coverPickGrid(list){
   if(!list||!list.length)return '';
   let h='';
   list.forEach(function(src,i){
-    h+='<div class="cov-cell"><img src="'+src+'" onclick="showImg(\''+src+'\')">'
+    h+='<div class="cov-cell">'+picImg(src,'onclick="showImg(\''+src+'\')"')
       +'<button class="cov-del" onclick="workDelCover('+i+')">×</button>'
       +(i===0?'<span class="cov-badge">主</span>':'')+'</div>';
   });
@@ -992,11 +1216,11 @@ function songCoverAt(w,i){
   const all=workCovers(w);
   const box=document.getElementById('song_covers');
   if(!box||!all.length)return;
-  box.innerHTML='<img src="'+all[i]+'" onclick="showImg(\''+all[i]+'\')">'
+  box.innerHTML=picImg(all[i],'onclick="showImg(\''+all[i]+'\')"')
     +'<div class="cov-dots">'+all.map(function(_,k){return '<i'+(k===i?' class="on"':'')+' onclick="songCoverAt(window._songW,'+k+')"></i>'}).join('')+'</div>';
 }
 /* 图片工具 */
-function photoGrid(arr){return (arr||[]).map(p=>'<img src="'+p+'">').join('')}
+function photoGrid(arr){return (arr||[]).map(function(p){return picImg(p,'')}).join('')}
 /* 表单里选图：压缩 → 塞进 window._tmpPhotos → 回调保存 → 刷新预览区 */
 function addTempPhotos(inp,saveFn){
   const list=[];
@@ -1004,7 +1228,7 @@ function addTempPhotos(inp,saveFn){
     window._tmpPhotos=(window._tmpPhotos||[]).concat(urls);
     if(saveFn)saveFn();
     const box=document.getElementById('tmp_photos');
-    if(box)box.innerHTML=window._tmpPhotos.map(function(p){return '<img src="'+p+'">'}).join('');
+    if(box)box.innerHTML=window._tmpPhotos.map(function(p){return picImg(p,'')}).join('');
   });
 }
 
@@ -1012,22 +1236,51 @@ function pickTemp(inp){addTempPhotos(inp,null)}
 function compressPhoto(file,cb,max){
   const reader=new FileReader();
   reader.onload=()=>{const img=new Image();img.onload=()=>{
-    const m=max||900;const sc=Math.min(1,m/Math.max(img.width,img.height));
-    const c=document.createElement('canvas');c.width=Math.round(img.width*sc);c.height=Math.round(img.height*sc);
-    c.getContext('2d').drawImage(img,0,0,c.width,c.height);cb(c.toDataURL('image/jpeg',0.68))};
-    img.src=reader.result};
+    const m=max||720;const sc=Math.min(1,m/Math.max(img.width,img.height));
+    const c=document.createElement('canvas');c.width=Math.max(1,Math.round(img.width*sc));c.height=Math.max(1,Math.round(img.height*sc));
+    c.getContext('2d').drawImage(img,0,0,c.width,c.height);
+    c.toBlob(function(blob){
+      if(!blob){cb(null);return}
+      cb(blob);
+    },'image/jpeg',0.58);
+  };
+  img.onerror=function(){cb(null)};
+  img.src=reader.result};
+  reader.onerror=function(){cb(null)};
   reader.readAsDataURL(file);
 }
 function pickImages(inp,onDone,opts){
   opts=opts||{};
   const files=[...inp.files];if(!files.length)return;
-  let left=files.length;const out=[];
-  const max=opts.max;
-  files.forEach(function(f){compressPhoto(f,function(data){
-    out.push(data);
-    if(opts.push)opts.push(data);
-    if(--left===0){if(onDone)onDone(out)}
-  },max)});
+  picOpen().then(function(db){
+    if(!db){
+      // 不支持 IndexedDB：退回老方式（base64 直接塞业务数据）
+      let left=files.length;const out=[];
+      files.forEach(function(f){compressPhoto(f,function(blob){
+        if(!blob){if(--left===0&&onDone)onDone(out);return}
+        const fr=new FileReader();
+        fr.onload=function(){out.push(fr.result);if(--left===0&&onDone)onDone(out)};
+        fr.onerror=function(){if(--left===0&&onDone)onDone(out)};
+        fr.readAsDataURL(blob);
+      },opts.max)});
+      return;
+    }
+    let left=files.length;const out=[];
+    files.forEach(function(f){compressPhoto(f,function(blob){
+      if(!blob){if(--left===0&&onDone)onDone(out);return}
+      const key='p_'+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+      const tx=db.transaction(PIC_STORE,'readwrite');
+      tx.objectStore(PIC_STORE).put(blob,key);
+      tx.oncomplete=function(){
+        _picBlob[key]=blob;
+        out.push(key);
+        if(--left===0&&onDone)onDone(out);
+      };
+      tx.onerror=function(){
+        if(--left===0&&onDone)onDone(out);
+      };
+    },opts.max)});
+  });
 }
 function addPhotoTo(kind,id,inp){
   pickImages(inp,function(list){
@@ -1088,7 +1341,7 @@ function renderFood(){
       +'</div>';
   }).join('');
   const photoHtml=photos.length
-    ? '<div class="photo" style="margin-top:4px">'+photos.map(function(ph,i){return '<img src="'+ph+'" onclick="openFoodPhoto('+i+')">'}).join('')+'</div>'
+    ? '<div class="photo" style="margin-top:4px">'+photos.map(function(ph,i){return picImg(ph,'onclick="openFoodPhoto('+i+')"')}).join('')+'</div>'
     : '';
   $('#pg-food').innerHTML=
     '<div class="block"><div class="row" style="justify-content:space-between"><input type="date" id="fd_date" value="'+sel+'" onchange="goFoodDate(this.value)" style="width:auto"><button class="plainbtn sm mut" onclick="renderFoodOverview()">总览</button></div></div>'
@@ -1098,6 +1351,7 @@ function renderFood(){
     +'<label class="pbtn" style="cursor:pointer">＋<input type="file" accept="image/*" multiple onchange="addFoodPhotos(this)" style="display:none"></label></div>'
     +photoHtml
     +'</div>';
+  fillPics(document.getElementById('pg-food'));
 }
 /* 切换饮食日期：先把当前这天存下来，再加载新的一天，避免覆盖 */
 function goFoodDate(d){
@@ -1129,7 +1383,7 @@ function addFoodPhotos(inp){
 }
 function openFoodPhoto(i){
   const p=foodPhotos();
-  openSheet('<img src="'+p[i]+'" style="width:100%;border-radius:12px">'
+  openSheet(picImg(p[i],'style="width:100%;border-radius:12px"')
     +'<div class="row" style="margin-top:12px;justify-content:flex-end"><button class="pill save" onclick="delFoodPhoto('+i+')">删除</button>'
     +'<button class="plainbtn mut" onclick="closeSheet()">关闭</button></div>');
 }
@@ -1151,7 +1405,7 @@ function renderFoodOverview(){
   const rows=days.map(function(d){
     const imgs=all[d].filter(function(m){return m.img});
     return '<div class="muted" style="font-size:11px;margin-top:10px">'+esc(d)+'</div>'
-      +'<div class="photo">'+imgs.map(function(m){return '<img src="'+m.img+'" onclick="showImg(\''+m.img+'\')">'}).join('')+'</div>';
+      +'<div class="photo">'+imgs.map(function(m){return picImg(m.img,'onclick="showImg(\''+m.img+'\')"')}).join('')+'</div>';
   }).join('');
   $('#pg-food').innerHTML='<div class="block"><div class="row" style="justify-content:space-between"><h2 style="margin:0">总览</h2><button class="plainbtn mut" onclick="renderFood()">返回</button></div>'
     +(rows||'')+'</div>';
@@ -1169,7 +1423,7 @@ function showImg(src){
   window._keepFull=true;
   $('#sheet').classList.add('full');
   openSheet('<div class="img-view" onclick="imgBack()">'
-    +'<img src="'+src+'" alt="">'
+    +picImg(src,'alt=""')
     +'</div>');
 }
 /* 大图返回：如果是从双笙详情/图集点开的，就回去，而不是关掉 */
@@ -1365,7 +1619,7 @@ function openVisit(id){
   window._visitId=id;
   window._tmpPhotos=(v.photos||[]).slice();
   let ph='';
-  for(let k=0;k<(v.photos||[]).length;k++){ph+='<img src="'+v.photos[k]+'">'}
+  for(let k=0;k<(v.photos||[]).length;k++){ph+=picImg(v.photos[k],'')}
   openSheet('<div class="row" style="justify-content:space-between"><h3 style="margin:0">就诊</h3><button class="plainbtn mut" onclick="closeSheet()">关闭</button></div>'
     +'<div class="two" style="margin-top:8px;align-items:end"><div><label>日期</label><input id="v_date" type="date" value="'+esc(v.date||'')+'"></div>'
     +'<div><label>时间</label><input id="v_time" type="time" value="'+esc(v.time||'')+'"></div></div>'
@@ -1461,7 +1715,7 @@ function editCost(id){
   const c=l.find(function(x){return x.id===id});
   if(!c){toast('没有这条');return}
   window._costId=id;window._tmpPhotos=(c.photos||[]).slice();
-  let ph=(c.photos||[]).map(function(p){return '<img src="'+p+'">'}).join('');
+  let ph=(c.photos||[]).map(function(p){return picImg(p,'')}).join('');
   openSheet('<div class="row" style="justify-content:space-between"><h3 style="margin:0">花费</h3><button class="plainbtn mut" onclick="closeSheet()">关闭</button></div>'
     +'<div class="two" style="margin-top:8px;align-items:end"><div><label>日期</label><input id="c_date" type="date" value="'+esc(c.date||today())+'"></div>'
     +'<div><label>项目</label><input id="c_item" value="'+esc(c.item||'')+'"></div></div>'
@@ -1789,7 +2043,7 @@ function tripPlanHtml(t){
     +f('tp_tr','交通住宿',t.transport,60)
     +f('tp_notes','备注',t.notes,50)
     +'</div>'
-    +'<label style="margin-top:10px">图片</label><div class="photo" id="tmp_photos">'+(t.photos||[]).map(function(p){return '<img src="'+p+'">'}).join('')+'</div>'
+    +'<label style="margin-top:10px">图片</label><div class="photo" id="tmp_photos">'+(t.photos||[]).map(function(p){return picImg(p,'')}).join('')+'</div>'
     +'<label class="pill" style="justify-content:center;margin-top:6px">添加图片<input type="file" accept="image/*" multiple onchange="tripPlanAddPhotos(this)" style="display:none"></label>'
     +'<div class="row" style="margin-top:16px"><button class="muted" style="border:0;background:none;font-size:13px;color:var(--danger)" onclick="delTripConfirm(\''+t.id+'\')">删除这次行程</button></div>';
 }
@@ -1907,7 +2161,7 @@ function delTicketItem(id,i){
 function tripScoreHtml(t){
   return '<div style="margin-top:10px"><label>满意度（0-100）</label><input id="sc_score" type="number" min="0" max="100" value="'+(t.score!=null?t.score:'')+'" onchange="saveScore()">'
     +'<label>idea</label><textarea id="sc_idea" onchange="saveScore()">'+esc(t.idea||'')+'</textarea>'
-    +'<label>图片</label><div class="photo" id="tmp_photos">'+(t.photos||[]).map(function(p){return '<img src="'+p+'">'}).join('')+'</div>'
+    +'<label>图片</label><div class="photo" id="tmp_photos">'+(t.photos||[]).map(function(p){return picImg(p,'')}).join('')+'</div>'
     +'<label class="pill" style="justify-content:center;margin-top:6px">添加图片<input type="file" accept="image/*" multiple onchange="pickTempThenSave()" style="display:none"></label></div>';
 }
 function saveScore(){
@@ -2027,7 +2281,7 @@ function renderDiary(){
     const comments=x.comments||[];
     rows+='<div class="line" style="padding:8px 0">'
       +'<div style="white-space:pre-wrap;font-size:14px;cursor:pointer" onclick="jumpDiaryDate(\''+x.date+'\')">'+esc((x.text||'').slice(0,90))+((x.text||'').length>90?'…':'')+'</div>'
-      +((x.photos||[]).length?'<div class="photo" style="margin-top:4px">'+x.photos.slice(0,3).map(function(p){return '<img src="'+p+'">'}).join('')+'</div>':'')
+      +((x.photos||[]).length?'<div class="photo" style="margin-top:4px">'+x.photos.slice(0,3).map(function(p){return picImg(p,'')}).join('')+'</div>':'')
       +'<div class="row" style="justify-content:space-between;margin-top:4px">'
       +'<button style="border:0;background:none;padding:0;font-size:11px;color:var(--accent);cursor:pointer" onclick="jumpDiaryDate(\''+x.date+'\')">'+esc(x.date||'')+'</button>'
       +'<span class="row" style="gap:10px">'
@@ -2042,7 +2296,7 @@ function renderDiary(){
     +'<div class="two"><div><label>天气</label><select id="d_weather" onchange="saveDiaryField()">'+wOpts+'</select></div>'
     +'<div><label>心情</label><input id="d_mood" placeholder="" value="'+esc(cur.mood||'')+'" onchange="saveDiaryField()" onblur="saveDiaryField()"></div></div>'
     +'<label>日记内容</label><textarea id="d_text" style="min-height:110px" onchange="saveDiaryField()" onblur="saveDiaryField()">'+esc(cur.text||'')+'</textarea>'
-    +'<label>图片</label><div class="photo" id="d_photos">'+(cur.photos||[]).map(function(p){return '<img src="'+p+'">'}).join('')+'</div>'
+    +'<label>图片</label><div class="photo" id="d_photos">'+(cur.photos||[]).map(function(p){return picImg(p,'')}).join('')+'</div>'
     +'<label class="pill" style="justify-content:center;margin-top:6px">添加图片<input type="file" accept="image/*" multiple onchange="diaryAddPhotos(this)" style="display:none"></label>'
     +'</div>'
     +'<div class="block"><h2 style="margin:0 0 6px">总览 <span class="muted">'+list.length+'</span></h2>'
@@ -2096,7 +2350,7 @@ function openDiaryDetail(date){
   });
   openSheet('<div class="row" style="justify-content:space-between"><b>'+esc(date)+(d.weather?' · '+esc(d.weather):'')+(d.mood?' · '+esc(d.mood):'')+'</b><button class="plainbtn mut" onclick="closeSheet()">关闭</button></div>'
     +'<div style="white-space:pre-wrap;margin-top:8px">'+esc(d.text||'')+'</div>'
-    +((d.photos||[]).length?'<div class="photo" style="margin-top:8px">'+d.photos.map(function(p){return '<img src="'+p+'">'}).join('')+'</div>':'')
+    +((d.photos||[]).length?'<div class="photo" style="margin-top:8px">'+d.photos.map(function(p){return picImg(p,'')}).join('')+'</div>':'')
     +'<label style="margin-top:12px">评论'+(comments.length?'（'+comments.length+'）':'')+'</label>'
     +ch
     +'<div class="row" style="margin-top:8px"><input id="cmt_new" placeholder="写评论" style="flex:1"><button class="pill" onclick="addComment()">添加</button></div>');
@@ -2126,24 +2380,102 @@ function delComment(date,i){
 }
 
 /* ================= 其他 ================= */
+
+/* ================= 存储用量 ================= */
+function fmtBytes(n){
+  if(!n)return '0 B';
+  if(n<1024*1024)return Math.round(n/1024)+' KB';
+  if(n<1024*1024*1024)return (n/1024/1024).toFixed(1)+' MB';
+  return (n/1024/1024/1024).toFixed(2)+' GB';
+}
+function renderStorageInfo(){
+  const box=document.getElementById('storageInfo');
+  if(!box)return;
+  box.innerHTML='<div class="muted">正在统计…</div>';
+  picStats().then(function(st){
+    let quota='';
+    const p=(navigator.storage&&navigator.storage.estimate)?navigator.storage.estimate():Promise.resolve(null);
+    Promise.resolve(p).then(function(est){
+      let html='<div class="row" style="justify-content:space-between;gap:8px">'
+        +'<span>照片 <b>'+st.count+'</b> 张</span>'
+        +'<span class="muted">占用 '+fmtBytes(st.bytes)+'</span></div>';
+      if(est&&est.quota){
+        const pct=Math.min(100,(est.usage||0)/est.quota*100);
+        html+='<div class="bar"><i style="width:'+pct.toFixed(1)+'%"></i></div>'
+          +'<div class="muted" style="font-size:11px">已用 '+fmtBytes(est.usage||0)+' / 可用约 '+fmtBytes(est.quota)+'</div>';
+      }
+      box.innerHTML=html;
+    });
+  });
+}
 function otherHtml(){
-  return `<div class="block"><h2>备份</h2><div class="row"><button class="pill on" onclick="exportAll()">导出</button><button class="pill" onclick="document.getElementById('imp').click()">导入</button><input type="file" id="imp" accept="application/json,.json" class="hidden" onchange="importAll(this)"></div></div>
+  return `<div class="block"><h2>存储</h2><div id="storageInfo"></div></div>
+    <div class="block"><h2>备份</h2><div class="row"><button class="pill on" onclick="exportAll()">导出</button><button class="pill" onclick="document.getElementById('imp').click()">导入</button><input type="file" id="imp" accept="application/json,.json" class="hidden" onchange="importAll(this)"></div></div>
     <div class="block"><h2>清空</h2><button class="pill" onclick="if(confirm('清空？先导出')){localStorage.clear();location.reload()}">清空本站数据</button></div>`;
 }
-function renderOther(){$('#pg-other').innerHTML=otherHtml()}
-function exportAll(){download('kong-'+today()+'.json',JSON.stringify(store.all(),null,2),'application/json');toast('已导出')}
-function importAll(inp){const f=inp.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{try{store.putAll(JSON.parse(rd.result));toast('导入完成');setTimeout(()=>location.reload(),500)}catch(e){toast('格式不对')}};rd.readAsText(f)}
+function renderOther(){$('#pg-other').innerHTML=otherHtml();renderStorageInfo()}
+async function exportAll(){
+  toast('正在打包…');
+  const all=store.all();
+  // 收集所有照片 id
+  const ids={};
+  (function walk(o){
+    if(!o)return;
+    if(Array.isArray(o)){o.forEach(walk);return}
+    if(typeof o==='object'){Object.keys(o).forEach(function(k){walk(o[k])});return}
+    if(typeof o==='string'&&o.indexOf('p_')===0)ids[o]=1;
+  })(all);
+  const pics={};
+  for(const id of Object.keys(ids)){
+    const blob=await picGetBlob(id);
+    if(!blob)continue;
+    pics[id]=await new Promise(function(res){
+      const fr=new FileReader();
+      fr.onload=function(){res(fr.result)};
+      fr.onerror=function(){res(null)};
+      fr.readAsDataURL(blob);
+    });
+  }
+  all.__pics=pics;
+  download('kong-'+today()+'.json',JSON.stringify(all),'application/json');
+  toast('已导出，含 '+Object.keys(pics).length+' 张照片');
+}
+function importAll(inp){
+  const f=inp.files[0];if(!f)return;
+  const rd=new FileReader();
+  rd.onload=async function(){
+    try{
+      const data=JSON.parse(rd.result);
+      const pics=data.__pics||{};
+      delete data.__pics;
+      const keys=Object.keys(pics);
+      for(const id of keys){
+        const blob=dataURLtoBlob(pics[id]);
+        if(blob)await picSaveBlob(blob,id);
+      }
+      store.putAll(data);
+      toast('导入完成'+(keys.length?'，含 '+keys.length+' 张照片':''));
+      setTimeout(()=>location.reload(),600);
+    }catch(e){toast('格式不对')}
+  };
+  rd.readAsText(f);
+}
 
-const R={today:renderToday,fan:renderFan,food:renderFood,body:renderBody,hospital:renderHospital,trip:renderTrip,diary:renderDiary,other:renderOther};
+const R={today:renderToday,fan:renderFan,food:function(){loadDay(window._fd||today());renderFood()},body:renderBody,hospital:renderHospital,trip:renderTrip,diary:renderDiary,other:renderOther};
 (async function(){
   const h=location.hash.slice(1);
   await loadData();
+  try{
+    const m=await migratePics();
+    if(m.moved)toast('已把 '+m.moved+' 张照片搬到新仓库');
+  }catch(e){}
   if(!D.trip)D.trip={groups:[],checklist:[]};
   $('#pages').innerHTML=PAGES.map(([k])=>`<section id="pg-${k}" class="hidden"></section>`).join('');
   $('#pg-other').innerHTML=otherHtml();
   $('#todayLabel').textContent=new Date().toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'short'});
   applyProfile();
   go(['today','fan','food','body','hospital','trip','diary'].includes(h)?h:'today');
+  setTimeout(function(){fillPics(document)},50);
   if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cur)go(cur)});
