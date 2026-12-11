@@ -6,7 +6,7 @@
 <title>日常</title>
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#f6f3ee">
-<link rel="apple-touch-icon" href="assets/icon.svg">
+<link rel="apple-touch-icon" sizes="180x180" href="assets/icons/icon-180.png">
 <link rel="stylesheet" href="assets/style.css">
 <style>
 /* 空 · 工作台页面样式（在 assets/style.css 之后覆盖） */
@@ -234,6 +234,7 @@ input.mini{padding:8px 10px;font-size:15px}
 .bar{height:6px;border-radius:3px;background:var(--line-soft);overflow:hidden;margin:8px 0 4px}
 .bar i{display:block;height:100%;background:var(--accent);border-radius:3px;transition:width .3s}
 </style>
+<link rel="icon" type="image/png" href="assets/icons/icon-192.png">
 </head>
 <body>
 <div class="top"><div class="row" style="gap:8px"><div class="logo" onclick="openSettings()" style="width:30px;height:30px;border-radius:50%;background:var(--card);border:1px solid var(--line);cursor:pointer;overflow:hidden"></div><h1 onclick="openSettings()" style="cursor:pointer">日常</h1></div><span class="sub" id="todayLabel"></span></div>
@@ -543,9 +544,10 @@ function go(k){
 function toggleMore(){closeSheet();go('other')}
 function prof(){const p=store.get('profile',{})||{};return {name:p.name||'日常',avatar:p.avatar||''}}
 function openSettings(){
+  setTimeout(function(){fillPics(document.getElementById('panel')||document)},60);
   const p=store.get('profile',{})||{};
   openSheet('<div class="row" style="justify-content:space-between"><h3 style="margin:0">设置</h3><button class="plainbtn mut" onclick="closeSheet()">关闭</button></div>'
-    +'<div class="row" style="margin-top:12px"><label style="margin:0;cursor:pointer"><div class="avatar" id="avPreview" style="margin:0">'+(p.avatar?'<img src="'+p.avatar+'">':'空')+'</div><input type="file" accept="image/*" onchange="pickAvatar(this)" style="display:none"></label>'
+    +'<div class="row" style="margin-top:12px"><label style="margin:0;cursor:pointer"><div class="avatar" id="avPreview" style="margin:0">'+(p.avatar?picImg(p.avatar,''):'空')+'</div><input type="file" accept="image/*" onchange="pickAvatar(this)" style="display:none"></label>'
     +'<div style="flex:1"><label style="margin:0 0 4px">名称</label><input id="set_name" value="'+esc(p.name||'空')+'" onchange="saveName(this.value)"></div></div>'
     +'<div class="line" style="margin-top:16px" onclick="closeSheet();go(\'other\')" style="cursor:pointer"><span>备份与数据</span><span class="muted">›</span></div>'
     +'<div class="line" id="installRow" style="display:none" onclick="installApp()" style="cursor:pointer"><span>添加到主屏幕</span><span class="muted">›</span></div>');
@@ -555,7 +557,41 @@ function saveName(v){
   p.name=(v||'').trim()||'空';
   store.set('profile',p);applyProfile();
 }
-function pickAvatar(inp){const f=inp.files[0];if(!f)return;compressPhoto(f,function(data){const p=store.get('profile',{})||{};p.avatar=data;store.set('profile',p);$('#avPreview').innerHTML='<img src="'+data+'">';applyProfile()},160)}
+function pickAvatar(inp){
+  const f=inp.files[0];if(!f)return;
+  picOpen().then(function(db){
+    compressPhoto(f,function(blob){
+      if(!blob){toast('图片处理失败');return}
+      if(!db){
+        // 不支持 IndexedDB 时退回 base64
+        const fr=new FileReader();
+        fr.onload=function(){
+          const p=store.get('profile',{})||{};p.avatar=fr.result;store.set('profile',p);
+          const box=document.getElementById('avPreview');if(box)box.innerHTML='<img src="'+fr.result+'">';
+          applyProfile();
+          setIconLinks(fr.result);
+        };
+        fr.readAsDataURL(blob);
+        return;
+      }
+      const key='p_av_'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+      const tx=db.transaction(PIC_STORE,'readwrite');
+      tx.objectStore(PIC_STORE).put(blob,key);
+      tx.oncomplete=function(){
+        _picBlob[key]=blob;
+        const p=store.get('profile',{})||{};p.avatar=key;store.set('profile',p);
+        const box=document.getElementById('avPreview');
+        if(box)box.innerHTML=picImg(key,'');
+        fillPics(box||document);
+        applyProfile();
+        applyIconFromAvatar();
+        buildDynamicManifest();
+        toast('头像已更新');
+      };
+      tx.onerror=function(){toast('保存失败')};
+    },200);
+  });
+}
 function saveSettings(){
   const p=store.get('profile',{})||{};
   p.name=($('#set_name')?$('#set_name').value.trim():p.name)||'空';
@@ -566,9 +602,86 @@ function applyProfile(){
   const h1=document.querySelector('.top h1');
   if(h1)h1.textContent=pr.name;
   const lg=document.querySelector('.top .logo');
-  if(lg&&pr.avatar)lg.innerHTML='<img src="'+pr.avatar+'" style="width:100%;height:100%;border-radius:50%;object-fit:cover">';
+  if(lg&&pr.avatar){
+    lg.innerHTML=picImg(pr.avatar,'style="width:100%;height:100%;border-radius:50%;object-fit:cover"');
+    fillPics(lg);
+  }
   document.title=pr.name;
   const lg0=document.querySelector('.top .logo');if(lg0&&!pr.avatar)lg0.innerHTML='';
+}
+
+
+/* ================= 主屏幕图标跟随头像 ================= */
+/* 把照片仓库里的一张图裁成方图 PNG，返回 dataURL */
+function picToIconDataURL(id,size){
+  return picGetBlob(id).then(function(blob){
+    if(!blob)return null;
+    return new Promise(function(resolve){
+      const url=URL.createObjectURL(blob);
+      const img=new Image();
+      img.onload=function(){
+        const S=size||512;
+        const c=document.createElement('canvas');c.width=S;c.height=S;
+        const g=c.getContext('2d');
+        g.fillStyle='#f6f3ee';g.fillRect(0,0,S,S);
+        const sc=Math.max(S/img.width,S/img.height);
+        const w=img.width*sc,h=img.height*sc;
+        g.drawImage(img,(S-w)/2,(S-h)/2,w,h);
+        URL.revokeObjectURL(url);
+        try{resolve(c.toDataURL('image/png'))}catch(e){resolve(null)}
+      };
+      img.onerror=function(){URL.revokeObjectURL(url);resolve(null)};
+      img.src=url;
+    });
+  });
+}
+
+/* 更新 manifest / apple-touch-icon 的指向（浏览器下次添加时会用新图标） */
+async function applyIconFromAvatar(){
+  const p=store.get('profile',{})||{};
+  if(!p.avatar)return;
+  if(String(p.avatar).indexOf('data:')===0){
+    setIconLinks(p.avatar);return;
+  }
+  const url=await picToIconDataURL(p.avatar,512);
+  if(url)setIconLinks(url);
+}
+function setIconLinks(dataURL){
+  // apple-touch-icon
+  let link=document.querySelector('link[rel="apple-touch-icon"]');
+  if(!link){link=document.createElement('link');link.rel='apple-touch-icon';document.head.appendChild(link)}
+  link.href=dataURL;link.setAttribute('sizes','180x180');
+  // favicon
+  let fav=document.querySelector('link[rel="icon"]');
+  if(!fav){fav=document.createElement('link');fav.rel='icon';document.head.appendChild(fav)}
+  fav.type='image/png';fav.href=dataURL;
+}
+/* 动态 manifest：把图标换成头像 */
+async function buildDynamicManifest(){
+  const p=store.get('profile',{})||{};
+  if(!p.avatar)return;
+  let dataURL=null;
+  if(String(p.avatar).indexOf('data:')===0)dataURL=p.avatar;
+  else dataURL=await picToIconDataURL(p.avatar,512);
+  if(!dataURL)return;
+  const m={
+    name:(p.name||'日常')+' · 私人工作台',
+    short_name:p.name||'日常',
+    start_url:'./start.html',
+    scope:'./',
+    display:'standalone',
+    orientation:'portrait',
+    background_color:'#f6f3ee',
+    theme_color:'#8f6b42',
+    icons:[
+      {src:dataURL,sizes:'512x512',type:'image/png',purpose:'any'},
+      {src:dataURL,sizes:'512x512',type:'image/png',purpose:'maskable'}
+    ]
+  };
+  const blob=new Blob([JSON.stringify(m)],{type:'application/manifest+json'});
+  const url=URL.createObjectURL(blob);
+  let link=document.querySelector('link[rel="manifest"]');
+  if(link)link.href=url;
 }
 
 function toggleCollapse(id,btn){
@@ -2475,7 +2588,7 @@ const R={today:renderToday,fan:renderFan,food:function(){loadDay(window._fd||tod
   $('#todayLabel').textContent=new Date().toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'short'});
   applyProfile();
   go(['today','fan','food','body','hospital','trip','diary'].includes(h)?h:'today');
-  setTimeout(function(){fillPics(document)},50);
+  setTimeout(function(){fillPics(document);applyIconFromAvatar();buildDynamicManifest()},50);
   if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cur)go(cur)});
