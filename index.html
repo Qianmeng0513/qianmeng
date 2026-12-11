@@ -16,12 +16,13 @@ main{padding:12px 12px calc(140px + env(safe-area-inset-bottom));max-width:720px
 .sub{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
 
 /* ---------- 底部导航 ---------- */
-nav{position:fixed;left:0;right:0;bottom:0;z-index:10;display:grid;grid-template-columns:repeat(7,1fr);
+nav{position:fixed;left:0;right:0;bottom:0;z-index:10;display:grid;grid-template-columns:repeat(8,1fr);
   background:color-mix(in srgb,var(--card) 88%,transparent);backdrop-filter:saturate(1.6) blur(14px);
   -webkit-backdrop-filter:saturate(1.6) blur(14px);
   border-top:1px solid var(--line);padding:6px 0 calc(6px + env(safe-area-inset-bottom))}
-nav button{border:0;background:none;color:var(--faint);padding:5px 2px;font-size:10.5px;letter-spacing:.02em;
+nav button{border:0;background:none;color:var(--faint);padding:5px 1px;font-size:9.5px;letter-spacing:0;
   display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;transition:color .15s}
+nav button .ico{width:20px;height:20px}
 nav button .ico{width:21px;height:21px}
 nav button.on{color:var(--accent-ink)}
 nav button.on .ico{stroke-width:1.95}
@@ -233,6 +234,262 @@ input.mini{padding:8px 10px;font-size:15px}
 /* ---------- 存储用量条 ---------- */
 .bar{height:6px;border-radius:3px;background:var(--line-soft);overflow:hidden;margin:8px 0 4px}
 .bar i{display:block;height:100%;background:var(--accent);border-radius:3px;transition:width .3s}
+
+/* ================= 计划页 ================= */
+.plan-mode{display:inline-flex;align-items:center;gap:8px;border:0;background:none;font:inherit;
+  font-size:15px;font-weight:600;line-height:1;color:var(--ink);cursor:pointer;padding:0;white-space:nowrap}
+.plan-mode .bars{display:inline-flex;flex-direction:column;justify-content:center;gap:3.5px;width:16px;flex:0 0 16px}
+.plan-mode .bars i{display:block;width:16px;height:1.8px;background:currentColor;border-radius:1px}
+.menu-list{margin-top:10px}
+.menu-item{display:block;width:100%;text-align:left;border:0;background:none;font:inherit;font-size:15px;
+  padding:14px 4px;cursor:pointer;border-bottom:1px solid var(--line-soft);color:var(--ink)}
+.menu-item.on{color:var(--accent-ink);font-weight:600}
+
+/* 星期行 */
+.wk{flex:1;border:0;background:none;display:flex;flex-direction:column;align-items:center;gap:2px;
+  padding:6px 0;border-radius:10px;cursor:pointer;color:var(--muted);font:inherit}
+.wk .wk-n{font-size:11px}
+.wk .wk-d{font-size:15px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--ink)}
+.wk.on{background:var(--accent);color:#fff}
+.wk.on .wk-d{color:#fff}
+.plan-range{margin-top:8px;gap:4px;font-size:14px;color:var(--ink);cursor:pointer;font-variant-numeric:tabular-nums}
+
+/* 四个矩形 */
+.quad-wrap{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px}
+.quad{background:var(--card);border:1px solid var(--line);border-radius:14px;overflow:hidden;
+  display:flex;flex-direction:column;height:180px}
+.quad-ddl{grid-column:1/-1;height:170px}
+.quad-h{font-size:13px;font-weight:600;color:var(--ink-2);padding:9px 10px 6px;display:flex;
+  align-items:center;justify-content:space-between}
+.quad-h .eye{font-size:11px;color:var(--muted);cursor:pointer;font-weight:400}
+.quad-h-bar{height:2.5px;background:var(--accent);opacity:.75;margin:0 10px 2px}
+.quad-body{flex:1;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:2px 10px 8px;
+  scrollbar-width:none;-ms-overflow-style:none}
+.quad-body::-webkit-scrollbar{display:none;width:0;height:0}
+.trow{display:flex;align-items:flex-start;gap:8px;padding:7px 0;border-bottom:1px solid var(--line-soft)}
+.trow:last-child{border-bottom:0}
+.tdot{border:0;background:none;font-size:15px;line-height:1;cursor:pointer;color:var(--accent);
+  padding:2px 0 0;flex:0 0 auto}
+.ttext{flex:1;min-width:0;border:0;background:none;font:inherit;font-size:14px;color:var(--ink);
+  padding:0;outline:none;width:100%}
+.ttext::placeholder{color:var(--faint)}
+.trow.done .ttext{color:var(--faint);text-decoration:line-through}
+.trow.ov .ttext{color:var(--danger)}
+.trow.ov.done .ttext{color:#e59a94;text-decoration:line-through}
+
+/* 长期目标 */
+.goals{display:flex;flex-direction:column;gap:8px}
+.goal-block{background:var(--card);border:1px solid var(--line);border-radius:14px;
+  height:calc((100dvh - 300px)/4.5);min-height:110px;display:flex;align-items:center;justify-content:center;
+  font-size:16px;font-weight:600;color:var(--ink);cursor:pointer;padding:12px;text-align:center}
+.ms-row{display:flex;gap:6px;align-items:center;margin-top:8px;flex-wrap:nowrap}
+.ms-ck{flex:0 0 auto;width:17px;height:17px;margin:0;accent-color:var(--accent)}
+.ms-label{font-size:13px;color:var(--muted);white-space:nowrap;flex:0 0 auto}
+.ms-text{flex:1 1 auto;min-width:0;min-height:30px;font-size:14px;padding:5px 8px;line-height:1.4}
+.gtask{border:1px solid var(--line);border-radius:12px;padding:10px;margin-top:10px}
+.gtask-days{display:flex;gap:6px;margin-top:8px}
+.dbtn{flex:1;border:1px solid var(--line);background:var(--card);border-radius:50%;width:30px;height:30px;
+  font-size:12px;cursor:pointer;color:var(--muted);padding:0}
+.dbtn.on{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* 顶部模式浮动菜单（贴在按钮下方） */
+.popmenu{position:fixed;z-index:40;background:var(--card);border:1px solid var(--line);
+  border-radius:12px;box-shadow:var(--shadow-l);padding:4px;min-width:130px}
+.popmenu button{display:block;width:100%;text-align:left;border:0;background:none;font:inherit;
+  font-size:14px;color:var(--ink);padding:10px 14px;border-radius:8px;cursor:pointer}
+.popmenu button.on{background:var(--accent-soft);color:var(--accent-ink);font-weight:600}
+
+/* 月历 */
+.cal{margin-top:8px;border-top:1px solid var(--line-soft);padding-top:8px}
+.cal-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.cal-wk{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:11px;color:var(--muted)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-top:4px}
+.cal-d,.cal-pad{height:32px;display:flex;align-items:center;justify-content:center;font-size:13px;border-radius:8px}
+.cal-d{border:0;background:none;color:var(--ink);cursor:pointer;font:inherit;font-variant-numeric:tabular-nums}
+.cal-d.on{background:var(--accent);color:#fff;font-weight:600}
+
+.gt-name{flex:1;min-width:0;border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:14px}
+
+/* 里程碑：名称 + 描述 */
+.ms-block{margin-top:10px;padding-bottom:8px;border-bottom:1px solid var(--line-soft)}
+.ms-block:last-child{border-bottom:0}
+.ms-row{display:flex;gap:6px;align-items:center;flex-wrap:nowrap}
+.ms-name{flex:1 1 auto;min-width:0;border:1px solid var(--line);border-radius:8px;
+  padding:6px 9px;font-size:14px;background:var(--card)}
+.ms-desc{width:100%;box-sizing:border-box;margin-top:6px;min-height:44px;
+  border:1px solid var(--line);border-radius:8px;padding:7px 9px;font-size:13px;
+  line-height:1.5;background:var(--card);resize:vertical}
+
+/* 日记总览行 */
+.dv-row{display:flex;gap:10px;align-items:stretch;padding:10px 0;
+  border-bottom:1px solid var(--line-soft);cursor:pointer}
+.dv-row:last-child{border-bottom:0}
+.dv-text{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between;gap:2px}
+.dv-l1{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;line-height:1.35}
+.dv-l2{font-size:12px;color:var(--muted);line-height:1.35}
+.dv-l3{font-size:14px;color:var(--ink);line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dv-pic{flex:0 0 auto;width:64px;align-self:stretch;border-radius:10px;overflow:hidden;
+  background:var(--card-2);border:1px solid var(--line)}
+.dv-pic img{width:100%;height:100%;object-fit:cover;display:block}
+
+/* ============================================================
+   设计系统 · 温润纸感（方案 A）
+   字阶 5 档 / 颜色 3 层 / 按钮 3 类 / 输入框统一 / 分隔统一
+   ============================================================ */
+
+/* ---------- 字阶 ---------- */
+.fs-huge{font-size:28px;font-weight:650;letter-spacing:-.015em;line-height:1.15;font-variant-numeric:tabular-nums}
+.fs-title{font-size:17px;font-weight:600;letter-spacing:.01em;line-height:1.4}
+.fs-body{font-size:16px;font-weight:400;line-height:1.6}
+.fs-sub{font-size:13px;font-weight:400;line-height:1.55;color:var(--muted)}
+.fs-note{font-size:11px;font-weight:400;line-height:1.5;color:var(--faint)}
+
+/* ---------- 全局文字 ---------- */
+body{font-size:16px;line-height:1.6;letter-spacing:.005em}
+.block>h2,.card h3{font-size:17px!important;font-weight:600!important;letter-spacing:0!important;
+  color:var(--ink)!important;margin:0 0 10px!important}
+.pagebar b,.detail-topbar b{font-size:17px;font-weight:600;letter-spacing:.01em}
+label{font-size:13px;color:var(--muted);letter-spacing:.01em;margin:14px 0 6px}
+.muted{font-size:13px;color:var(--muted);line-height:1.55}
+.line-title{font-size:11px!important;color:var(--faint)!important;letter-spacing:.1em!important;
+  text-transform:none;margin:0 0 4px!important}
+
+/* ---------- 分隔：卡片即分组 ---------- */
+main>.block+ .block,
+main section>.block+.block{margin-top:10px}
+.block{border:1px solid var(--line-soft)!important;box-shadow:none!important;
+  border-radius:16px!important;background:var(--card)!important}
+.block.hero{box-shadow:var(--shadow)!important;border-color:var(--line)!important}
+.line{border-bottom:1px solid var(--line-soft);padding:10px 0}
+.line:last-child{border-bottom:0;padding-bottom:0}
+.line:first-child{padding-top:0}
+
+/* ---------- 按钮：三类 ---------- */
+.pill,.pbtn,button.btn{
+  font-size:15px!important;font-weight:500;min-height:40px;padding:9px 16px!important;
+  border-radius:12px!important;border:1px solid var(--line)!important;background:var(--card)!important;
+  color:var(--ink)!important;cursor:pointer;box-shadow:none!important;transition:background .15s,transform .1s}
+.pill:active,.pbtn:active,button.btn:active{transform:scale(.975)}
+.pill.on,button.btn:not(.ghost){background:var(--accent)!important;border-color:var(--accent)!important;
+  color:#fff!important}
+button.btn.ghost{background:var(--card)!important;color:var(--ink)!important}
+.pill.save,.pill.danger{background:none!important;border-color:transparent!important;color:var(--danger)!important}
+.plainbtn{font-size:15px;padding:8px 6px;border-radius:10px;min-height:36px;color:var(--ink-2)}
+.plainbtn.sm{font-size:13px;padding:6px 4px;min-height:32px}
+.plainbtn.xs{font-size:12px;padding:4px 3px;min-height:28px}
+.plainbtn.mut{color:var(--muted)}
+.plainbtn:active{opacity:.6}
+.pbtn{min-width:40px;min-height:40px;padding:0 12px!important;font-size:17px!important}
+.pbtn:disabled{opacity:.3}
+
+/* 圆形主按钮（＋）与 FAB */
+.fab{width:52px;height:52px;font-size:26px;border-radius:50%;background:var(--accent);color:#fff;
+  box-shadow:0 6px 20px rgba(143,107,66,.3)}
+
+/* ---------- 输入框统一 ---------- */
+input,select,textarea{
+  font-size:16px!important;line-height:1.5;border-radius:10px!important;
+  border:1px solid var(--line)!important;background:var(--card)!important;
+  padding:11px 13px!important;min-height:44px;transition:border-color .15s,box-shadow .15s}
+input:focus,select:focus,textarea:focus{
+  border-color:var(--accent)!important;box-shadow:0 0 0 3px var(--accent-soft)!important}
+input::placeholder,textarea::placeholder{color:var(--faint)}
+input.mini,.mini{padding:10px 12px!important;font-size:15px!important;min-height:40px}
+textarea{min-height:76px;resize:vertical}
+input[type=date],input[type=time]{padding-right:10px!important}
+.gt-name,.ms-name,.ms-desc{border-radius:10px!important;font-size:15px!important;padding:9px 12px!important}
+
+/* ---------- 底部导航 ---------- */
+nav{padding:7px 0 calc(8px + env(safe-area-inset-bottom))!important}
+nav button{font-size:10px!important;gap:4px}
+nav button .ico{width:22px;height:22px}
+
+/* ---------- 顶部栏 ---------- */
+.top{padding:14px 16px 2px!important}
+.top h1{font-size:19px!important;letter-spacing:.1em!important}
+.sub{font-size:12px!important}
+
+/* ---------- 今日 ---------- */
+.stat3 .v{font-size:28px!important;font-weight:650}
+.stat3 .k{font-size:12px!important;color:var(--muted)}
+.hello-name{font-size:18px!important}
+.hello-sub{font-size:13px!important}
+.line-preview{font-size:15px;line-height:1.6;color:var(--ink-2)}
+
+/* ---------- 歌曲行 ---------- */
+.song{padding:10px 0}
+.song .t b{font-size:16px;font-weight:500}
+.song .t span,.song-date{font-size:11px!important;color:var(--faint)!important}
+.song .cov{width:42px;height:42px;border-radius:10px;flex:0 0 42px}
+
+/* ---------- 计划 ---------- */
+.quad{border-radius:14px!important;border-color:var(--line-soft)!important}
+.quad-h{font-size:13px!important;font-weight:600;color:var(--ink)!important;padding:11px 12px 7px!important}
+.quad-h-bar{height:2px!important;opacity:.55;margin:0 12px 3px!important}
+.trow{padding:9px 0!important}
+.ttext{font-size:15px!important}
+.tdot{font-size:16px!important}
+.wk{padding:7px 0!important}
+.wk .wk-n{font-size:11px!important;color:var(--muted)}
+.wk .wk-d{font-size:16px!important}
+.wk.on{background:var(--accent)!important;border-radius:11px}
+.wk.on .wk-n,.wk.on .wk-d{color:#fff!important}
+.goal-block{font-size:17px!important;border-color:var(--line-soft)!important}
+.gtask{border-color:var(--line-soft)!important;border-radius:14px!important;padding:12px!important}
+.dbtn{width:32px;height:32px;font-size:13px!important;border-color:var(--line-soft)!important}
+
+/* ---------- 日记总览 ---------- */
+.dv-l1{font-size:11px;color:var(--faint);letter-spacing:.02em}
+.dv-l2{font-size:12px;color:var(--muted)}
+.dv-l3{font-size:15px;color:var(--ink);font-weight:500}
+.dv-row{padding:11px 0;gap:12px}
+.dv-pic{width:68px;border-radius:11px;border-color:var(--line-soft)}
+
+/* ---------- 页签/分段 ---------- */
+.pill{letter-spacing:.01em}
+
+/* ---------- 深色模式对齐 ---------- */
+@media (prefers-color-scheme: dark){
+  .block{border-color:var(--line-soft)!important}
+  .pill,.pbtn,button.btn{background:var(--card)!important}
+}
+
+/* ---------- 修正：计划页输入框不该有边框 ---------- */
+.ttext{
+  border:0!important;background:none!important;padding:0!important;min-height:0!important;
+  box-shadow:none!important;font-size:15px!important;line-height:1.5!important}
+.ttext:focus{border:0!important;box-shadow:none!important;outline:none!important}
+.trow .ttext{width:100%}
+
+/* 计划页顶部留白收紧 */
+#pg-plan .block:first-child{padding:12px 14px 14px!important}
+
+/* ---------- 标题里的数字与「0」不放大 ---------- */
+.block>h2 .muted,.block>h2 span.muted{font-size:13px!important;font-weight:400!important;color:var(--faint)!important}
+.quad-h .eye{font-size:11px!important;font-weight:400!important}
+
+/* ---------- 今日：操作按钮更明确 ---------- */
+.block.hero .pill{background:var(--card-2)!important;border-color:var(--line)!important}
+.block.hero .pill:active{background:var(--accent-soft)!important}
+
+/* ---------- 计划页首屏间距 ---------- */
+#pg-plan>.block:first-child{margin-bottom:10px}
+#pg-plan .wk+.wk{margin-left:0}
+
+/* ---------- 歌曲行：日期靠右 ------------------------------ */
+.song .t b{max-width:100%}
+
+/* ---------- 计划页顶部：文件夹行收紧到文字高度 ---------- */
+#pg-plan>.block:first-child{padding:12px 14px 14px!important}
+#pg-plan>.block:first-child>.row:first-child{
+  min-height:0!important;height:auto!important;line-height:1.3!important;align-items:center!important}
+.plan-mode{
+  min-height:0!important;height:auto!important;line-height:1.3!important;padding:0!important;
+  font-size:17px!important;font-weight:600!important;align-items:center!important}
+.plan-mode .bars{height:auto!important;gap:3px!important}
+.plan-mode .bars i{height:1.7px!important}
+#pg-plan>.block:first-child .row:first-child>button:last-child{
+  font-size:12px!important;padding:4px 0!important;min-height:0!important;line-height:1.3!important}
 </style>
 <link rel="icon" type="image/png" href="assets/icons/icon-192.png">
 </head>
@@ -523,7 +780,7 @@ async function loadData(){
 }
 
 /* ================= 导航 ================= */
-const PAGES=[['today','今日','today'],['fan','双笙','fan'],['food','饮食','food'],['body','体重','body'],['hospital','医院','hospital'],['trip','旅行','trip'],['diary','日记','diary']];
+const PAGES=[['today','今日','today'],['fan','双笙','fan'],['food','饮食','food'],['body','体重','body'],['hospital','医院','hospital'],['trip','旅行','trip'],['diary','日记','diary'],['plan','计划','plan']];
 let cur='today';
 const ICONS={
   today:'<path d="M12 3v2M12 19v2M5 12H3M21 12h-2M7.05 7.05 5.64 5.64M18.36 18.36l-1.41-1.41M7.05 16.95l-1.41 1.41M18.36 5.64l-1.41 1.41"/><circle cx="12" cy="12" r="3.6"/>',
@@ -532,7 +789,8 @@ const ICONS={
   body:'<path d="M12 4v3M6 8h12l-2 2v8a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-8L6 8Z"/>',
   hospital:'<rect x="4" y="4" width="16" height="16" rx="2.5"/><path d="M12 8.5v7M8.5 12h7"/>',
   trip:'<rect x="3.5" y="7.5" width="17" height="11" rx="2.5"/><path d="M9 7.5V6a2 2 0 0 1 2-2h2a2 2 0 0 1 2 2v1.5M3.5 12.5h17"/>',
-  diary:'<path d="M5 4.5h9.5A2.5 2.5 0 0 1 17 7v13H7.5A2.5 2.5 0 0 1 5 17.5v-13Z"/><path d="M17 7h2v13H7.5"/>'
+  diary:'<path d="M5 4.5h9.5A2.5 2.5 0 0 1 17 7v13H7.5A2.5 2.5 0 0 1 5 17.5v-13Z"/><path d="M17 7h2v13H7.5"/>',
+  plan:'<rect x="4" y="4.5" width="16" height="15" rx="2.5"/><path d="M8 9.5h3M8 13.5h3M8 17h3"/><path d="M14.5 9.5h2M14.5 13.5h2M14.5 17h2"/>'
 };
 function icon(k,cls){return '<svg class="ico '+(cls||'')+'" viewBox="0 0 24 24" aria-hidden="true">'+(ICONS[k]||'')+'</svg>'}
 function renderNav(){$('#nav').innerHTML=PAGES.map(([k,t,ic])=>`<button class="${k===cur?'on':''}" onclick="go('${k}')">${icon(ic)}<span>${t}</span></button>`).join('')}
@@ -2396,6 +2654,36 @@ function putDiary(d){
   const all=(store.get('diary',[])||[]).filter(function(x){return x.date!==d.date});
   all.push(d);store.set('diary',all);
 }
+
+/* 日记总览：单独页面。每行左侧三行文字，右侧图片与文字等高 */
+function renderDiaryOverview(){
+  const list=(store.get('diary',[])||[])
+    .filter(function(x){return (x.text||'').trim()||(x.photos||[]).length||x.weather||x.mood})
+    .sort(function(a,b){return (b.date||'').localeCompare(a.date||'')});
+  let rows='';
+  list.forEach(function(x){
+    const txt=String(x.text||'').replace(/\s+/g,' ').trim();
+    const line1=x.date||'';
+    const line2=[x.weather,x.mood].filter(Boolean).join(' · ')||'—';
+    const line3=txt?(txt.slice(0,40)+(txt.length>40?'…':'')):'（无文字）';
+    const pics=(x.photos||[]);
+    rows+='<div class="dv-row" onclick="jumpDiaryDate(\''+x.date+'\')">'
+      +'<div class="dv-text">'
+      +'<div class="dv-l1">'+esc(line1)+'</div>'
+      +'<div class="dv-l2">'+esc(line2)+'</div>'
+      +'<div class="dv-l3">'+esc(line3)+'</div>'
+      +'</div>'
+      +'<div class="dv-pic">'
+      +(pics.length?picImg(pics[0],'alt=""'):'')
+      +'</div>'
+      +'</div>';
+  });
+  $('#pg-diary').innerHTML=
+    '<div class="pagebar"><button class="plainbtn sm" onclick="renderDiary()">‹ 返回</button><b>日记总览</b><span style="width:56px"></span></div>'
+    +'<div class="block"><div class="muted" style="font-size:12px;margin-bottom:6px">共 '+list.length+' 篇</div>'
+    +(rows||'')+'</div>';
+  fillPics(document.getElementById('pg-diary'));
+}
 function renderDiary(){
   const sel=window._dd||today();
   const cur=currentDiary();
@@ -2418,16 +2706,16 @@ function renderDiary(){
       +'</span></div></div>';
   });
   $('#pg-diary').innerHTML=
-    '<div class="block"><h2 style="margin:0">日记</h2>'
+    '<div class="block"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">日记</h2>'
+    +'<button class="plainbtn sm mut" onclick="renderDiaryOverview()">总览</button></div>'
     +'<div><label>日期</label><input type="date" id="d_date" value="'+sel+'" onchange="window._dd=this.value;renderDiary()" style="width:auto"></div>'
     +'<div class="two"><div><label>天气</label><select id="d_weather" onchange="saveDiaryField()">'+wOpts+'</select></div>'
     +'<div><label>心情</label><input id="d_mood" placeholder="" value="'+esc(cur.mood||'')+'" onchange="saveDiaryField()" onblur="saveDiaryField()"></div></div>'
     +'<label>日记内容</label><textarea id="d_text" style="min-height:110px" onchange="saveDiaryField()" onblur="saveDiaryField()">'+esc(cur.text||'')+'</textarea>'
     +'<label>图片</label><div class="photo" id="d_photos">'+(cur.photos||[]).map(function(p){return picImg(p,'')}).join('')+'</div>'
     +'<label class="pill" style="justify-content:center;margin-top:6px">添加图片<input type="file" accept="image/*" multiple onchange="diaryAddPhotos(this)" style="display:none"></label>'
-    +'</div>'
-    +'<div class="block"><h2 style="margin:0 0 6px">总览 <span class="muted">'+list.length+'</span></h2>'
-    +'<div id="diaryList" style="max-height:420px;overflow-y:auto;-webkit-overflow-scrolling:touch">'+(rows||'')+'</div></div>';
+    +'</div>';
+  fillPics(document.getElementById('pg-diary'));
 }
 function saveDiaryField(){
   const cur=currentDiary();
@@ -2504,6 +2792,509 @@ function delComment(date,i){
   const all=store.get('diary',[]);const d=all.find(function(x){return x.date===date});if(!d||!d.comments)return;
   d.comments.splice(i,1);store.set('diary',all);
   openDiaryDetail(date);renderDiary();
+}
+
+
+/* ================= 计划 ================= */
+const QUADS=[['urgent_not','紧急不重要'],['urgent_imp','重要且紧急'],['not_not','不重要不紧急'],['imp_not','重要不紧急']];
+const QUAD_KEYS=['urgent_not','urgent_imp','not_not','imp_not','ddl'];
+const QUAD_NAME={urgent_not:'紧急不重要',urgent_imp:'重要且紧急',not_not:'不重要不紧急',imp_not:'重要不紧急',ddl:'DDL'};
+
+const planStore=()=>({todos:store.get('todos',{})||{}, ddl:store.get('ddl',[])||[], goals:store.get('goals',[])||[]});
+function saveTodos(o){store.set('todos',o)}
+function saveDdl(l){store.set('ddl',l)}
+function saveGoals(l){store.set('goals',l)}
+
+function planMode(){return window._planMode==='goals'?'goals':'todo'}
+function planDate(){return window._planDate||today()}
+
+function ymdAdd(d,n){const t=new Date(d+'T00:00:00');t.setDate(t.getDate()+n);return ymd(t)}
+function weekdayIdx(d){return (new Date(d+'T00:00:00').getDay()+6)%7}   // 0=一,6=日
+function weekStart(d){return ymdAdd(d,-weekdayIdx(d))}
+function dayNum(d){return String(Number(d.slice(8,10)))}
+
+/* 某个分类某天的待办列表（数组，每项 {id,text,done}） */
+function todosOf(date,quad){
+  const all=store.get('todos',{})||{};
+  const day=all[date]||{};
+  return day[quad]||[];
+}
+function setTodosOf(date,quad,list){
+  const all=store.get('todos',{})||{};
+  all[date]=all[date]||{};
+  all[date][quad]=list;
+  saveTodos(all);
+}
+
+/* ---------- 跨天处理：已完成清除，未完成复制并标记 overdue ---------- */
+function planRollover(){
+  const all=store.get('todos',{})||{};
+  const t=today();
+  const prev=ymdAdd(t,-1);
+  const prevDay=all[prev];
+  if(!prevDay)return;
+  all[t]=all[t]||{};
+  QUADS.forEach(function(q){
+    const key=q[0];
+    const old=prevDay[key]||[];
+    const cur=all[t][key]||[];
+    // 把上一天未完成的搬过来（同日已存在则跳过）
+    old.forEach(function(item){
+      if(item.done)return;
+      const exists=cur.some(function(x){return x.text===item.text});
+      if(!exists){
+        cur.unshift({id:uid('td'),text:item.text,done:false,overdue:true});
+      }
+    });
+    all[t][key]=cur;
+  });
+  saveTodos(all);
+  window._planRolled=true;
+}
+function clearPlanRow(quad,i){
+  const d=planDate();
+  const list=todosOf(d,quad).slice();
+  if(list[i]&&!String(list[i].text||'').trim()){
+    list.splice(i,1);
+    setTodosOf(d,quad,list);
+    return true;
+  }
+  return false;
+}
+
+/* ---------- 待办清单主渲染 ---------- */
+function renderPlan(){
+  if(!window._planRolled)planRollover();
+  if(planMode()==='goals'){renderGoals();return}
+  const d=planDate();
+  const ws=weekStart(d);
+  const week=[];
+  for(let i=0;i<7;i++){week.push(ymdAdd(ws,i))}
+  const days=week.map(function(dd,i){
+    const on=dd===d;
+    const wd=['一','二','三','四','五','六','日'][i];
+    return '<button class="wk'+(on?' on':'')+'" onclick="planPickDay(\''+dd+'\')">'
+      +'<span class="wk-n">'+wd+'</span><span class="wk-d">'+dayNum(dd)+'</span></button>';
+  }).join('');
+
+  let quadsHtml='';
+  QUADS.forEach(function(q){
+    quadsHtml+=quadBox(q[0],q[1]);
+  });
+
+  $('#pg-plan').innerHTML=
+    '<div class="block" style="padding:12px 12px 10px">'
+    +'<div class="row" style="justify-content:space-between;flex-wrap:nowrap;align-items:center">'
+    +'<button class="plan-mode" onclick="planToggleMenu()"><span class="bars"><i></i><i></i><i></i></span><span>待办清单</span></button>'
+    +'<button class="plainbtn sm mut" style="font-size:12px" onclick="planToggleCal()">'+d.slice(0,4)+'年'+Number(d.slice(5,7))+'月</button>'
+    +'</div>'
+    +'<div class="row" style="gap:4px;margin-top:10px">'+days+'</div>'
+    +''
+    +'<div id="planCal" '+(window._planCal?'':'class="hidden"')+'>'+planCalHtml()+'</div>'
+    +'</div>'
+    +'<div class="quad-wrap">'+quadsHtml+'</div>'
+    +'<div class="quad-wrap">'+ddlBox()+'</div>';
+  fillPics(document);
+  markLastEmpty();
+}
+
+/* 四个矩形 */
+function quadBox(key,name){
+  const d=planDate();
+  const list=todosOf(d,key).slice();
+  // 末尾不是空行就补一条空行；至少保持 2 行
+  const lastEmpty=!!(list.length&&!String(list[list.length-1].text||'').trim());
+  if(!lastEmpty)list.push({id:'',text:'',done:false});
+  while(list.length<2)list.push({id:'',text:'',done:false});
+  let rows='';
+  list.forEach(function(it,i){
+    rows+=todoRow(key,i,it);
+  });
+  return '<div class="quad" data-q="'+key+'">'
+    +'<div class="quad-h">'+name+'</div>'
+    +'<div class="quad-h-bar"></div>'
+    +'<div class="quad-body">'+rows+'</div>'
+    +'</div>';
+}
+function todoRow(key,i,it){
+  const cls=(it.overdue?' ov':'')+(it.done?' done':'');
+  const dot=it.done?'●':'○';
+  return '<div class="trow'+cls+'">'
+    +'<button class="tdot" onclick="planToggleTodo(\''+key+'\','+i+')">'+dot+'</button>'
+    +'<input class="ttext" value="'+esc(it.text||'')+'" placeholder="" '
+    +'onchange="planSetText(\''+key+'\','+i+',this.value)" onblur="planSetText(\''+key+'\','+i+',this.value)">'
+    +'</div>';
+}
+function ddlBox(){
+  const list=store.get('ddl',[])||[];
+  const hide=window._ddlHide===true;
+  let rows='';
+  list.forEach(function(it,i){
+    if(hide&&it.done)return;
+    const cls=(it.done?' done':'');
+    rows+='<div class="trow'+cls+'">'
+      +'<button class="tdot" onclick="ddlToggle('+i+')">'+(it.done?'●':'○')+'</button>'
+      +'<input class="ttext" value="'+esc(it.text||'')+'" onchange="ddlSetText('+i+',this.value)" onblur="ddlSetText('+i+',this.value)">'
+      +'</div>';
+  });
+  rows+='<div class="trow"><button class="tdot" onclick="ddlAdd()">＋</button><span class="ttext muted">添加 DDL</span></div>';
+  return '<div class="quad quad-ddl" data-q="ddl">'
+    +'<div class="quad-h">DDL<span class="eye" onclick="ddlToggleHide()">'
+    +(hide?'🚫 显示已完成':'👁 显示已完成')+'</span></div>'
+    +'<div class="quad-h-bar"></div>'
+    +'<div class="quad-body">'+rows+'</div>'
+    +'</div>';
+}
+
+/* 交互 */
+function planSetText(key,i,v){
+  const d=planDate();
+  const list=todosOf(d,key).slice();
+  while(list.length<=i)list.push({id:uid('td'),text:'',done:false});
+  list[i].text=v;
+  // 自动清理：非最后两行为空 → 删除
+  if(!v.trim()&&i<list.length-2){list.splice(i,1)}
+  setTodosOf(d,key,list);
+  renderPlan();
+}
+function planToggleTodo(key,i){
+  const d=planDate();
+  const list=todosOf(d,key).slice();
+  if(!list[i])return;
+  list[i].done=!list[i].done;
+  setTodosOf(d,key,list);
+  renderPlan();
+}
+function ddlToggle(i){
+  const l=store.get('ddl',[])||[];
+  if(!l[i])return;
+  l[i].done=!l[i].done;saveDdl(l);renderPlan();
+}
+function ddlSetText(i,v){
+  const l=store.get('ddl',[])||[];
+  if(!l[i])return;
+  l[i].text=v;saveDdl(l);
+  if(!v.trim()&&l.length>1){l.splice(i,1);saveDdl(l)}
+  renderPlan();
+}
+function ddlAdd(){
+  const l=store.get('ddl',[])||[];
+  l.push({id:uid('d'),text:'',done:false});
+  saveDdl(l);renderPlan();
+  setTimeout(function(){
+    const els=document.querySelectorAll('.quad-ddl .ttext');
+    const last=els[els.length-2];
+    if(last)last.focus();
+  },50);
+}
+function ddlToggleHide(){window._ddlHide=!window._ddlHide;renderPlan()}
+
+
+/* 简易月历 */
+function planCalHtml(){
+  if(!window._planCal)return '';
+  const d=planDate();
+  const y=Number(d.slice(0,4)), m=Number(d.slice(5,7));
+  const first=y+'-'+String(m).padStart(2,'0')+'-01';
+  const startPad=weekdayIdx(first);
+  const daysInMonth=new Date(y,m,0).getDate();
+  let cells='';
+  for(let i=0;i<startPad;i++)cells+='<span class="cal-pad"></span>';
+  for(let n=1;n<=daysInMonth;n++){
+    const dd=y+'-'+String(m).padStart(2,'0')+'-'+String(n).padStart(2,'0');
+    cells+='<button class="cal-d'+(dd===d?' on':'')+'" onclick="planSetDate(\''+dd+'\')">'+n+'</button>';
+  }
+  return '<div class="cal"><div class="cal-head">'
+    +'<button class="plainbtn sm" onclick="planCalMove(-1)">‹</button>'
+    +'<b>'+y+'年'+m+'月</b>'
+    +'<button class="plainbtn sm" onclick="planCalMove(1)">›</button></div>'
+    +'<div class="cal-wk"><span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span></div>'
+    +'<div class="cal-grid">'+cells+'</div></div>';
+}
+function planCalMove(n){
+  const d=planDate();
+  let y=Number(d.slice(0,4)),m=Number(d.slice(5,7))+n;
+  if(m<1){m=12;y--}if(m>12){m=1;y++}
+  window._planCalY=y;window._planCalM=m;window._planCal=true;
+  window._planDate=y+'-'+String(m).padStart(2,'0')+'-01';
+  renderPlan();
+}
+/* 日期选择 */
+function planPickDay(d){
+  window._planDate=d;
+  window._planCal=null;
+  renderPlan();
+}
+function planToggleCal(){
+  window._planCal=!window._planCal;renderPlan();
+}
+function planSetDate(v){
+  window._planDate=v;window._planCal=null;renderPlan();
+}
+function markLastEmpty(){
+  document.querySelectorAll('.quad-body').forEach(function(b){
+    const rows=b.querySelectorAll('.trow');
+    rows.forEach(function(r,i){
+      r.classList.toggle('is-last',i===rows.length-1);
+    });
+  });
+}
+
+/* 顶部切换菜单 */
+function planToggleMenu(){
+  let el=document.getElementById('planPop');
+  if(el){el.remove();return}
+  const btn=document.querySelector('.plan-mode');
+  if(!btn)return;
+  const r=btn.getBoundingClientRect();
+  el=document.createElement('div');
+  el.id='planPop';
+  el.className='popmenu';
+  el.style.top=(r.bottom+6)+'px';
+  el.style.left=Math.max(8,r.left)+'px';
+  el.innerHTML='<button'+(planMode()==='todo'?' class="on"':'')+' onclick="planSetMode(\'todo\')">待办清单</button>'
+    +'<button'+(planMode()==='goals'?' class="on"':'')+' onclick="planSetMode(\'goals\')">长期目标</button>';
+  document.body.appendChild(el);
+  setTimeout(function(){
+    document.addEventListener('click',function close(ev){
+      if(!el.contains(ev.target)&&ev.target!==btn){el.remove();document.removeEventListener('click',close)}
+    });
+  },10);
+}
+function planSetMode(m){
+  window._planMode=m;
+  const el=document.getElementById('planPop');
+  if(el)el.remove();
+  renderPlan();
+}
+
+/* ---------- 长期目标 ---------- */
+function renderGoals(){
+  const goals=store.get('goals',[])||[];
+  let html='';
+  goals.forEach(function(g){
+    html+='<div class="goal-block" onclick="openGoal(\''+g.id+'\')">'
+      +'<span>'+esc(g.name||'（未命名目标）')+'</span></div>';
+  });
+  $('#pg-plan').innerHTML=
+    '<div class="block" style="padding:12px 12px 10px">'
+    +'<div class="row" style="justify-content:space-between;flex-wrap:nowrap;align-items:center">'
+    +'<button class="plan-mode" onclick="planToggleMenu()"><span class="bars"><i></i><i></i><i></i></span><span>长期目标</span></button>'
+    +'<button class="pill" onclick="newGoal()">＋</button>'
+    +'</div></div>'
+    +'<div class="goals">'+(html||'')+'</div>';
+}
+function newGoal(){
+  const goals=store.get('goals',[])||[];
+  const g={id:uid('g'),name:'',months:3,endDate:'',reason:'',milestones:[],tasks:[]};
+  goals.push(g);saveGoals(goals);
+  openGoal(g.id);
+}
+function openGoal(id){
+  const goals=store.get('goals',[])||[];
+  const g=goals.find(function(x){return x.id===id});
+  if(!g){toast('没找到');return}
+  window._goalId=id;
+  const CN=['一','二','三','四','五','六','七','八','九','十'];
+  let ms='';
+  (g.milestones||[]).forEach(function(m,i){
+    ms+='<div class="ms-block">'
+      +'<div class="ms-row">'
+      +'<input type="checkbox" class="ms-ck" '+(m.done?'checked':'')+' onchange="goalMsToggle('+i+',this.checked)">'
+      +'<span class="ms-label">里程碑'+(CN[i]||(i+1))+'：</span>'
+      +'<input class="ms-name" placeholder="名称" value="'+esc(m.text||'')+'" onchange="goalMsText('+i+',this.value)" onblur="goalMsText('+i+',this.value)">'
+      +'<button class="plainbtn xs mut" onclick="delGoalMs('+i+')">删</button></div>'
+      +'<textarea class="ms-desc" placeholder="描述" onchange="goalMsDesc('+i+',this.value)" onblur="goalMsDesc('+i+',this.value)">'+esc(m.desc||'')+'</textarea></div>';
+  });
+  let ts='';
+  (g.tasks||[]).forEach(function(t,i){
+    const catOpts=QUAD_KEYS.map(function(k){
+      return '<option value="'+k+'"'+(t.cat===k?' selected':'')+'>'+QUAD_NAME[k]+'</option>';
+    }).join('');
+    ts+='<div class="gtask">'
+      +'<div class="row" style="justify-content:space-between;align-items:center">'
+      +'<input class="gt-name" placeholder="小目标名称" value="'+esc(t.name||'')+'" onchange="goalTaskSetName('+i+',this.value)" onblur="goalTaskSetName('+i+',this.value)">'
+      +'<button class="plainbtn xs mut" onclick="delGoalTask('+i+')">删除</button></div>'
+      +'<div class="two" style="margin-top:6px">'
+      +'<div><label style="margin:6px 0 3px">分类</label><select onchange="goalTaskSetCat('+i+',this.value)">'+catOpts+'</select></div>'
+      +'<div><label style="margin:6px 0 3px">截止</label><input type="date" value="'+esc(t.due||'')+'" onchange="goalTaskSetDue('+i+',this.value)"></div>'
+      +'</div>'
+      +'<label style="margin:8px 0 3px">重复</label>'
+      +'<div class="row gtask-days">'
+      +['一','二','三','四','五','六','日'].map(function(w,k){
+          const on=(t.days||[]).indexOf(k)>=0;
+          return '<button class="dbtn'+(on?' on':'')+'" onclick="goalTaskDay('+i+','+k+')">'+w+'</button>';
+        }).join('')
+      +'</div>'
+      +'<button class="pill" style="width:100%;justify-content:center;margin-top:8px" onclick="goalTaskApply(window._goalId,'+i+')">生成待办</button>'
+      +'</div>';
+  });
+  window._keepFull=true;
+  $('#sheet').classList.add('full');
+  openSheet('<div class="pagebar"><button class="plainbtn sm" onclick="closeSheet()">‹ 返回</button><b>长期目标</b><span style="width:56px"></span></div>'
+    +'<label>项目名称</label><input value="'+esc(g.name||'')+'" onchange="goalField(\'name\',this.value)" onblur="goalField(\'name\',this.value)">'
+    +'<div class="two" style="margin-top:8px"><div><label>持续时间（月）</label><input type="number" min="1" value="'+(g.months||'')+'" onchange="goalField(\'months\',this.value)"></div>'
+    +'<div><label>拟定结束</label><input type="date" value="'+esc(g.endDate||'')+'" onchange="goalField(\'endDate\',this.value)"></div></div>'
+    +'<label>原因</label><textarea style="min-height:44px" onchange="goalField(\'reason\',this.value)" onblur="goalField(\'reason\',this.value)">'+esc(g.reason||'')+'</textarea>'
+    +'<div class="row" style="justify-content:space-between;margin-top:12px"><label style="margin:0">里程碑</label><button class="plainbtn sm" onclick="addGoalMs()">＋</button></div>'
+    +ms
+    +'<div class="row" style="justify-content:space-between;margin-top:14px"><label style="margin:0">小目标</label><button class="plainbtn sm" onclick="addGoalTask()">＋</button></div>'
+    +ts);
+}
+function goalField(k,v){
+  const goals=store.get('goals',[])||[];
+  const g=goals.find(function(x){return x.id===window._goalId});
+  if(!g)return;
+  g[k]=(k==='months'?Number(v)||'':v);
+  saveGoals(goals);
+  if(k==='name')renderGoals();
+}
+function addGoalMs(){
+  const goals=store.get('goals',[])||[];
+  const g=goals.find(function(x){return x.id===window._goalId});
+  g.milestones=g.milestones||[];
+  g.milestones.push({text:'',desc:'',done:false});
+  saveGoals(goals);openGoal(g.id);
+}
+function goalMsText(i,v){
+  const goals=store.get('goals',[])||[];
+  const g=goals.find(function(x){return x.id===window._goalId});
+  if(g&&g.milestones[i]){g.milestones[i].text=v;saveGoals(goals)}
+}
+
+function goalMsDesc(i,v){
+  const goals=store.get('goals',[])||[];
+  const g=goals.find(function(x){return x.id===window._goalId});
+  if(g&&g.milestones[i]){g.milestones[i].desc=v;saveGoals(goals)}
+}
+function goalMsToggle(i,v){
+  const goals=store.get('goals',[])||[];
+  const g=goals.find(function(x){return x.id===window._goalId});
+  if(g&&g.milestones[i]){g.milestones[i].done=v;saveGoals(goals)}
+}
+
+
+function goalTaskSetName(i,v){goalTaskField(i,'name',v)}
+function goalTaskSetCat(i,v){goalTaskField(i,'cat',v)}
+function goalTaskSetDue(i,v){goalTaskField(i,'due',v)}
+function goalTaskField(i,key,val){
+  const goals=store.get('goals',[])||[];
+  const g=goals.find(function(x){return x.id===window._goalId});
+  if(!g||!g.tasks[i])return;
+  const t=g.tasks[i];
+  const oldName=t.name;
+  t[key]=val;
+  saveGoals(goals);
+  // 改名后同步已生成的待办标题
+  if(key==='name'&&t.tid&&oldName!==val){
+    const all=store.get('todos',{})||{};
+    let changed=false;
+    Object.keys(all).forEach(function(d){
+      QUAD_KEYS.forEach(function(k){
+        (all[d][k]||[]).forEach(function(x){
+          if(x.taskId===t.tid&&x.text===oldName){x.text=val;changed=true}
+        });
+      });
+    });
+    if(changed)saveTodos(all);
+    refillCurrentPlan();
+    renderGoals();
+  }
+}
+function delGoalMs(i){
+  const goals=store.get('goals',[])||[];
+  const g=goals.find(function(x){return x.id===window._goalId});
+  if(!g||!g.milestones[i])return;
+  g.milestones.splice(i,1);saveGoals(goals);openGoal(g.id);
+}
+function addGoalTask(){
+  const goals=store.get('goals',[])||[];
+  const g=goals.find(function(x){return x.id===window._goalId});
+  g.tasks=g.tasks||[];
+  g.tasks.push({id:uid('gt'),tid:uid('gt'),name:'',cat:'imp_not',due:'',days:[]});
+  saveGoals(goals);openGoal(g.id);
+}
+function delGoalTask(i){
+  const goals=store.get('goals',[])||[];
+  const g=goals.find(function(x){return x.id===window._goalId});
+  if(!g||!g.tasks[i])return;
+  const t=g.tasks[i];
+  // 先清掉它生成的待办
+  const removed=purgeTaskTodos(t);
+  g.tasks.splice(i,1);
+  saveGoals(goals);
+  openGoal(g.id);
+  refillCurrentPlan();
+  toast(removed?('已删除，同时清掉 '+removed+' 条待办'):'已删除');
+}
+
+/* 删除某小目标在待办里生成的所有条目，返回删除条数 */
+function purgeTaskTodos(t){
+  if(!t)return 0;
+  const all=store.get('todos',{})||{};
+  let n=0;
+  Object.keys(all).forEach(function(d){
+    const day=all[d]||{};
+    QUAD_KEYS.forEach(function(k){
+      if(!day[k])return;
+      const before=day[k].length;
+      day[k]=day[k].filter(function(x){
+        const hit=(t.tid&&x.taskId===t.tid)||(t.name&&x.text===t.name&&x.taskId===t.tid);
+        return !hit;
+      });
+      n+=before-day[k].length;
+    });
+    // 空的天删掉
+    const any=QUAD_KEYS.some(function(k){return (day[k]||[]).length});
+    if(!any)delete all[d];
+  });
+  saveTodos(all);
+  return n;
+}
+
+/* 如果当前正停在计划页，刷新一下 */
+function refillCurrentPlan(){
+  if(typeof cur!=='undefined'&&cur==='plan')renderPlan();
+}
+function goalTaskDay(i,k){
+  const goals=store.get('goals',[])||[];
+  const g=goals.find(function(x){return x.id===window._goalId});
+  const t=g&&g.tasks[i];if(!t)return;
+  t.days=t.days||[];
+  const p=t.days.indexOf(k);
+  if(p>=0)t.days.splice(p,1);else t.days.push(k);
+  saveGoals(goals);
+  openGoal(g.id);
+}
+
+/* 把选中的星期展开成待办（今天起最近的下一个，排到截止日） */
+function goalTaskApply(id,i){
+  const goals=store.get('goals',[])||[];
+  const g=goals.find(function(x){return x.id===id});
+  const t=g&&g.tasks[i];if(!t)return;
+  if(!t.tid){t.tid=uid('gt');saveGoals(goals)}
+  const all=store.get('todos',{})||{};
+  const due=t.due||ymdAdd(today(),30);
+  let added=0;
+  for(let n=0;n<365;n++){
+    const d=ymdAdd(today(),n);
+    if(d>due)break;
+    if((t.days||[]).indexOf(weekdayIdx(d))>=0){
+      const list=todosOf(d,t.cat).slice();
+      const day=all[d]||{};
+      const dup=QUAD_KEYS.some(function(k){
+        return (all[d]&&all[d][k]||[]).some(function(x){
+          return x.text===t.name&&x.taskId===t.tid;
+        });
+      });
+      if(!dup){
+        list.push({id:uid('td'),text:t.name,done:false,taskId:t.tid});
+        setTodosOf(d,t.cat,list);
+        added++;
+      }
+    }
+  }
+  toast('已添加 '+added+' 条待办');
 }
 
 /* ================= 其他 ================= */
@@ -2588,7 +3379,7 @@ function importAll(inp){
   rd.readAsText(f);
 }
 
-const R={today:renderToday,fan:renderFan,food:function(){loadDay(window._fd||today());renderFood()},body:renderBody,hospital:renderHospital,trip:renderTrip,diary:renderDiary,other:renderOther};
+const R={today:renderToday,fan:renderFan,food:function(){loadDay(window._fd||today());renderFood()},body:renderBody,hospital:renderHospital,trip:renderTrip,diary:renderDiary,plan:renderPlan,other:renderOther};
 (async function(){
   const h=location.hash.slice(1);
   await loadData();
@@ -2601,7 +3392,7 @@ const R={today:renderToday,fan:renderFan,food:function(){loadDay(window._fd||tod
   $('#pg-other').innerHTML=otherHtml();
   $('#todayLabel').textContent=new Date().toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'short'});
   applyProfile();
-  go(['today','fan','food','body','hospital','trip','diary'].includes(h)?h:'today');
+  go(['today','fan','food','body','hospital','trip','diary','plan'].includes(h)?h:'today');
   setTimeout(function(){fillPics(document);applyIconFromAvatar();buildDynamicManifest()},50);
   if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
