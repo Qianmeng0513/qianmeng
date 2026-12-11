@@ -1491,18 +1491,32 @@ function setRow(i,k,v){const rows=foodRows();if(!rows[i])rows[i]={};rows[i][k]=v
 function addRow(){const rows=foodRows();rows.push({});setFoodRows(rows);renderFood();autoSaveFood()}
 function delRow(i){const rows=foodRows();if(rows.length<=1)return;rows.splice(i,1);setFoodRows(rows);renderFood();autoSaveFood()}
 function addFoodPhotos(inp){
-  const files=[...inp.files];if(!files.length)return;let left=files.length;
-  files.forEach(function(f){compressPhoto(f,function(data){const p=foodPhotos();p.push(data);setFoodPhotos(p);if(--left===0){renderFood();autoSaveFood()}})});
+  pickImages(inp,function(ids){
+    if(!ids||!ids.length)return;
+    const p=foodPhotos();
+    ids.forEach(function(id){p.push(id)});
+    setFoodPhotos(p);
+    autoSaveFood();
+    renderFood();
+    toast('已添加 '+ids.length+' 张');
+  });
 }
 function openFoodPhoto(i){
   const p=foodPhotos();
   openSheet(picImg(p[i],'style="width:100%;border-radius:12px"')
     +'<div class="row" style="margin-top:12px;justify-content:flex-end"><button class="pill save" onclick="delFoodPhoto('+i+')">删除</button>'
     +'<button class="plainbtn mut" onclick="closeSheet()">关闭</button></div>');
+  fillPics(document.getElementById('panel'));
 }
 function delFoodPhoto(i){
-  const p=foodPhotos();p.splice(i,1);setFoodPhotos(p);
-  autoSaveFood();renderFood();closeSheet();toast('已删除');
+  const p=foodPhotos();
+  const gone=p.splice(i,1)[0];
+  setFoodPhotos(p);
+  if(gone&&String(gone).indexOf('p_')===0)picDel(gone);
+  autoSaveFood();
+  renderFood();
+  closeSheet();
+  toast('已删除');
 }
 function loadDay(d){
   const day=(store.get('food',{})[d])||[];
