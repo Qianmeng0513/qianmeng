@@ -511,6 +511,16 @@ nav button .ico{width:22px;height:22px}
 /* 今日：日记栏的天气心情 + 图片 */
 .diary-head{display:flex;align-items:center;gap:8px;margin-bottom:2px}
 .diary-wx{font-size:12px;color:var(--muted);letter-spacing:.02em}
+
+/* ---------- 体重：入睡/苏醒与上面两列严格对齐 ---------- */
+.two.body-sleep{margin-top:14px!important;align-items:end;gap:10px}
+.two.body-sleep>div{min-width:0}
+#pg-body .two>div>label{display:block;line-height:1.3}
+#pg-body .two>div>input{width:100%;box-sizing:border-box}
+
+/* ---------- 旅行：行程安排自动增高 ---------- */
+textarea.ta-plain{resize:vertical}
+textarea.auto-grow{overflow:hidden;resize:none;line-height:1.6}
 </style>
 <link rel="icon" type="image/png" href="assets/icons/icon-192.png">
 </head>
@@ -1730,7 +1740,7 @@ function addPhotoTo(kind,id,inp){
 
 
 /* ================= 饮食 ================= */
-const SLOTS=['早餐','午餐','晚餐','加餐'];
+const SLOTS=['早餐','中餐','晚餐','饮品','水果','运动'];
 const foodRows=()=>store.get('frows',[{}]);
 const setFoodRows=r=>store.set('frows',r);
 const foodPhotos=()=>store.get('fphotos',[]);
@@ -1871,7 +1881,7 @@ function renderBody(){
     +'<div><label>睡前（kg）</label><input class="mini" id="w_pm" type="number" step="0.1" inputmode="decimal" value="'+(cur.pm!=null?cur.pm:'')+'" onchange="saveWeight()" onblur="saveWeight()"></div>'
     +'</div>'
     +''
-    +'<div class="two" style="margin-top:10px"><div><label>入睡（时）</label><input class="mini" id="s_bed" type="time" value="'+(sl.bed||'')+'" onchange="saveSleep()" onblur="saveSleep()"></div>'
+    +'<div class="two body-sleep"><div><label>入睡（时）</label><input class="mini" id="s_bed" type="time" value="'+(sl.bed||'')+'" onchange="saveSleep()" onblur="saveSleep()"></div>'
     +'<div><label>苏醒（时）</label><input class="mini" id="s_wake" type="time" value="'+(sl.wake||'')+'" onchange="saveSleep()" onblur="saveSleep()"></div></div>'
     +'</div>'
     +'<div class="block"><h2 style="margin:0 0 6px">曲线</h2>'
@@ -2400,6 +2410,7 @@ function openProvince(pv,focusId){
     +'<div id="tt-pack" class="hidden">'+tripPackHtml(t.id)+'</div>'
     +'<div id="tt-ticket" class="hidden">'+tripTicketHtml(t.id,t)+'</div>'
     +'<div id="tt-score" class="hidden">'+tripScoreHtml(t)+'</div>');
+  setTimeout(function(){autoGrowAll(document.getElementById('panel'))},40);
 }
 function ensureTrip(){
   let l=trips();
@@ -2455,7 +2466,8 @@ function tripTab(el,k){
 }
 function tripPlanHtml(t){
   const f=function(id,label,val,h){
-    return '<label style="margin-top:10px">'+label+'</label><textarea id="'+id+'" style="min-height:'+(h||60)+'px;white-space:pre-wrap" onchange="savePlanField(\''+id+'\')" onblur="savePlanField(\''+id+'\')">'+esc(val||'')+'</textarea>';
+    const grow=(id==='tp_itin')?' auto-grow':'';
+    return '<label style="margin-top:10px">'+label+'</label><textarea class="ta-plain'+grow+'" id="'+id+'" style="min-height:'+(h||60)+'px;white-space:pre-wrap" oninput="autoGrow(this)" onchange="savePlanField(\''+id+'\')" onblur="savePlanField(\''+id+'\')">'+esc(val||'')+'</textarea>';
   };
   const provOpts=['<option value="">省份</option>'].concat(PROVINCES.map(function(x){return '<option '+(t.province===x?'selected':'')+'>'+x+'</option>'})).join('');
   return '<div class="two" style="margin-top:10px"><div><label>省份</label><select id="tp_prov" onchange="saveTripMeta()">'+provOpts+'</select></div>'
@@ -2471,6 +2483,16 @@ function tripPlanHtml(t){
     +'<label style="margin-top:10px">图片</label><div class="photo" id="tmp_photos">'+(t.photos||[]).map(function(p){return picImg(p,'')}).join('')+'</div>'
     +'<label class="pill" style="justify-content:center;margin-top:6px">添加图片<input type="file" accept="image/*" multiple onchange="tripPlanAddPhotos(this)" style="display:none"></label>'
     +'<div class="row" style="margin-top:16px"><button class="muted" style="border:0;background:none;font-size:13px;color:var(--danger)" onclick="delTripConfirm(\''+t.id+'\')">删除这次行程</button></div>';
+}
+
+/* 文本框随内容自动增高，一次性显示全部内容 */
+function autoGrow(el){
+  if(!el)return;
+  el.style.height='auto';
+  el.style.height=(el.scrollHeight+2)+'px';
+}
+function autoGrowAll(root){
+  (root||document).querySelectorAll('textarea.auto-grow').forEach(autoGrow);
 }
 function savePlanField(id){
   const el=document.getElementById(id);if(!el)return;
